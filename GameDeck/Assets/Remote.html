@@ -312,13 +312,31 @@ function render() {
 }
 
 $("search").oninput = render;
+// the tab is kept in the address (#recent, #stats), so a refresh or the browser's Back stays on it
+const TABS = ["library", "recent", "stats"];
+
+function showTab(name) {
+  tab = TABS.includes(name) ? name : "library";
+  for (const button of document.querySelectorAll(".tab")) button.classList.toggle("on", button.dataset.tab === tab);
+}
+
+function tabFromAddress() {
+  return location.hash.slice(1) || "library";
+}
+
 for (const button of document.querySelectorAll(".tab")) {
   button.onclick = () => {
-    tab = button.dataset.tab;
-    for (const other of document.querySelectorAll(".tab")) other.classList.toggle("on", other === button);
-    render();
+    if (button.dataset.tab === tab) return;
+    location.hash = button.dataset.tab === "library" ? "" : button.dataset.tab;   // (hashchange shows it)
   };
 }
+
+window.addEventListener("hashchange", () => {
+  showTab(tabFromAddress());
+  if (!$("appView").classList.contains("hidden")) render();
+});
+
+showTab(tabFromAddress());
 
 // ---------- a game's page ----------
 
