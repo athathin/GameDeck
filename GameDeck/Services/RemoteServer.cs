@@ -31,6 +31,12 @@ public sealed class RemoteHost
     /// <summary>The launch targets of the hidden games (their sessions stay out of what a phone sees).</summary>
     public required Func<IReadOnlySet<string>> HiddenKeys { get; init; }
 
+    /// <summary>Every game of the library (hidden ones and DLC too): the list the linked PCs get, and the stats' totals.</summary>
+    public required Func<IReadOnlyList<Game>> AllGames { get; init; }
+
+    /// <summary>A game's playtime parts on this PC: GameDeck's own count and the launcher's (UserDataService.PlaytimeParts).</summary>
+    public required Func<string, (long Own, long Launcher)> PlaytimeParts { get; init; }
+
     /// <summary>A phone sent sessions that weren't here yet (the Stats tab, when open, shows them).</summary>
     public Action? SessionsChanged { get; init; }
 }
@@ -390,6 +396,8 @@ public sealed class RemoteServer : IDisposable
                 : Error(400, "Send the week's Monday (yyyy-MM-dd)."),
             ("POST", "/api/sessions") => await ReceiveSessionsAsync(device, origin, request),
             ("GET", "/api/sessions") => await OnUi(() => Ok(SessionsAfter(origin, request.Query.GetValueOrDefault("after")))),
+            ("GET", "/api/pc-games") => await OnUi(() => Ok(OwnPcGames())),
+            ("POST", "/api/pc-games") => await ReceivePcGamesAsync(device, origin, request),
             ("POST", "/api/unpair") => Unpair(device),
             _ => Error(404, "Not found.")
         };
@@ -481,30 +489,29 @@ public sealed class RemoteServer : IDisposable
     /// </summary>
     private object Stats(string deviceId, int days)
     {
-        var games = _host.Games();
         var log = _host.Sessions.Without(deviceId);
         var perDay = log.SecondsPerDay();
         var today = DateOnly.FromDateTime(DateTime.Now);
         var (current, longest) = log.Streaks();
-        var others = log.DeviceGames();   // (the other phones' games)
+
+        // this PC's games, the linked PCs' and the other phones' (not the asking one's: it adds its own); only this PC's
+        // games carry an id (the phone can open those)
+        var (everything, library) = PcGames.Everywhere(_host.AllGames(), _host.PlaytimeParts, log, skipHidden: true);
+        var here = _host.Games().Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return new
         {
-            games = games.Count + others.Count,
-            gamesPlayed = games.Count(g => g.PlaytimeSeconds > 0) + others.Count,
-            totalSeconds = games.Sum(g => g.PlaytimeSeconds) + others.Sum(g => g.Seconds),
+            games = library + everything.Count(p => p.Key.Length == 0),
+            gamesPlayed = everything.Count,
+            totalSeconds = everything.Sum(p => p.Seconds),
             thisWeekSeconds = log.SecondsThisWeek(),
             streakDays = current,
             longestStreakDays = longest,
             lastDays = Enumerable.Range(0, days)
                 .Select(i => today.AddDays(i - (days - 1)))
                 .Select(day => new { date = day.ToString("yyyy-MM-dd"), seconds = perDay.GetValueOrDefault(day) }),
-            mostPlayed = games.Where(g => g.PlaytimeSeconds > 0)
-                .Select(g => (Id: RemoteProtocol.GameId(g.LaunchTarget), Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
-                .Concat(others.Select(o => (Id: "", Name: $"{o.Name} ({o.Device})", o.Seconds)))
-                .OrderByDescending(g => g.Seconds)
-                .Take(5)
-                .Select(g => new { id = g.Id, name = g.Name, seconds = g.Seconds })
+            mostPlayed = everything.Take(5)
+                .Select(p => new { id = here.Contains(p.Key) ? RemoteProtocol.GameId(p.Key) : "", name = p.Name, seconds = p.Seconds })
         };
     }
 
@@ -659,10 +666,48 @@ public sealed class RemoteServer : IDisposable
         return result is null ? Error(404, "No such game.") : Ok(new { result });
     }
 
-    private static Response Unpair(RemoteDevices.Device device)
+    private Response Unpair(RemoteDevices.Device device)
     {
         RemoteDevices.Remove(device.Id);
+        _dispatcher.InvokeAsync(() => PcGames.ForgetDevice(device.Id));   // (a linked PC's game list goes with it)
         return Ok(new { removed = true });
+    }
+
+    // ---------- the game lists of linked PCs (PcGames) ----------
+
+    /// <summary>GET /api/pc-games: this PC's games with their playtime parts, for a linked PC's Stats.</summary>
+    private object OwnPcGames() => new
+    {
+        pc = SettingsService.InstallId,
+        name = Environment.MachineName,
+        games = PcGames.Own(_host.AllGames(), _host.PlaytimeParts)
+    };
+
+    private sealed record PcGamesBody(int Part, int Parts, string? Name, List<PcGames.PcGame>? Games);
+
+    /// <summary>POST /api/pc-games: one part of a linked PC's game list (only a PC sends one, never this PC's own).</summary>
+    private async Task<Response> ReceivePcGamesAsync(RemoteDevices.Device device, string origin, RemoteRequest request)
+    {
+        if (!origin.StartsWith("pc-", StringComparison.Ordinal) || origin == SettingsService.InstallId)
+            return Error(403, "Only a linked PC sends its games.");
+
+        PcGamesBody? body;
+        try
+        {
+            body = JsonSerializer.Deserialize<PcGamesBody>(request.Body, PcGames.Wire);
+        }
+        catch (JsonException)
+        {
+            return Error(400, "That isn't a list of games.");
+        }
+
+        if (body?.Games is not { } games || body.Parts is < 1 or > 1000 || games.Count > 500)
+            return Error(400, "That isn't a list of games.");
+
+        var name = RemoteProtocol.CleanDeviceName(body.Name) is { Length: > 0 } clean ? clean : device.Name;
+        // (PcGames.Changed redraws the Stats tab when the list is new)
+        var ok = await OnUi(() => PcGames.Receive(origin, device.Id, name, body.Part, body.Parts, games));
+        return ok ? Ok(new { received = games.Count }) : Error(400, "Send the parts in order, from the first.");
     }
 
     // ---------- pairing ----------

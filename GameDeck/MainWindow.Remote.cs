@@ -15,6 +15,8 @@ public partial class MainWindow
         NowPlaying = () => _tracker.RunningGame is { } game && _tracker.RunningSinceUtc is { } since ? (game, since) : null,
         Launch = LaunchFromRemoteAsync,
         AskToPair = (device, code) => new RemotePairWindow(device, code).AskAsync(),
+        AllGames = () => _library.Games.ToList(),
+        PlaytimeParts = _userData.PlaytimeParts,
         Sessions = _sessions,
         HiddenKeys = () => _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase),
         SessionsChanged = () =>

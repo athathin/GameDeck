@@ -129,6 +129,7 @@ public static class LinkedPcs
     {
         Pcs().Remove(pc);
         Save();
+        PcGames.Forget(pc.Id);   // (its games leave the Stats; its sessions stay)
         Changed?.Invoke();
 
         try
@@ -215,8 +216,33 @@ public static class LinkedPcs
             Save();
         }
 
+        // 3. the game lists with their playtime (also what the launchers counted, which no session holds), both ways; a PC
+        // with an older GameDeck doesn't know them yet: the sessions still synced
+        try
+        {
+            var theirs = await CallAsync<PcGamesAnswer>(pc, http, h => http.GetAsync($"https://{h}:{pc.Port}/api/pc-games"));
+            if (theirs.Pc is { Length: > 0 } theirId && theirId != self)
+                PcGames.Store(theirId, pc.Name, theirs.Games ?? []);
+
+            var parts = PcGames.Parts(PcGames.Own(OwnGames(), OwnPlaytime));
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var body = JsonSerializer.Serialize(new { part = i, parts = parts.Count, name = Environment.MachineName, games = parts[i] }, PcGames.Wire);
+                await CallAsync<SendAnswer>(pc, http, h => http.PostAsync($"https://{h}:{pc.Port}/api/pc-games",
+                    new StringContent(body, Encoding.UTF8, "application/json")));
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+        }
+
         return arrived;
     }
+
+    /// <summary>This PC's games and their playtime parts, for the game list a linked PC gets (set by the main window).</summary>
+    public static Func<IReadOnlyList<Models.Game>> OwnGames { get; set; } = () => [];
+
+    public static Func<string, (long Own, long Launcher)> OwnPlaytime { get; set; } = _ => (0, 0);
 
     /// <summary>The sessions as they travel, in batches that stay well under the other PC's 16 KB per request.</summary>
     private static IEnumerable<List<(SessionLog.Session Session, object Wire)>> Batches(List<SessionLog.Session> sessions, string self)
@@ -370,6 +396,8 @@ public static class LinkedPcs
     private sealed record WireSession(string? Game, string? Name, DateTime StartUtc, long Seconds, string? Origin, string? Device);
 
     private sealed record FetchAnswer(List<WireSession> Sessions, long Next, string? Pc);
+
+    private sealed record PcGamesAnswer(string? Pc, string? Name, List<PcGames.PcGame>? Games);
 
     private sealed record SendAnswer(int Received, int Added);
 }

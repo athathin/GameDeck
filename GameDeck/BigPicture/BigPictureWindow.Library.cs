@@ -235,18 +235,15 @@ public partial class BigPictureWindow
 
     private void BuildStats(bool refreshLaunchers = false)
     {
-        var visible = _library.Where(g => !g.IsHidden).ToList();   // (hidden games stay out of the stats, as before)
-        // this PC's games, and those played on the paired phones (named with their phone), like the desktop Stats tab
-        var played = visible.Where(g => g.PlaytimeSeconds > 0)
-            .Select(g => (Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
-            .Concat(_sessions.DeviceGames().Select(p => (Name: $"{p.Name} ({p.Device})", p.Seconds)))
-            .OrderByDescending(g => g.Seconds)
-            .ToList();
+        // this PC's games, the linked PCs' (a game on several PCs counts once) and the paired phones' (named with their phone),
+        // like the desktop Stats tab; hidden games stay out, as before
+        var (everything, library) = PcGames.Everywhere(_library, _actions.PlaytimeParts, _sessions, skipHidden: true);
+        var played = everything.Select(p => (p.Name, p.Seconds)).ToList();
         var total = played.Sum(g => g.Seconds);
 
         StatTotal.Text = total <= 0 ? "0 min" : Game.FormatPlaytime(total);
         StatPlayed.Text = played.Count.ToString();
-        StatLibrary.Text = visible.Count(g => !g.IsAddOn).ToString();
+        StatLibrary.Text = library.ToString();
 
         var week = _sessions.SecondsThisWeek();
         StatWeek.Text = week <= 0 ? "0 min" : week < 3600 ? $"{week / 60} min" : $"{week / 3600.0:0.#} h";
@@ -265,7 +262,7 @@ public partial class BigPictureWindow
         YearCompare.Text = yearly.Compare;
         YearLines.ItemsSource = yearly.Lines;
 
-        var disk = _diskCard = DiskUsage.Summary(visible, DateTime.UtcNow);
+        var disk = _diskCard = DiskUsage.Summary(_library.Where(g => !g.IsHidden), DateTime.UtcNow);
         DiskPanel.Visibility = disk is null ? Visibility.Collapsed : Visibility.Visible;
         if (disk is not null)
         {

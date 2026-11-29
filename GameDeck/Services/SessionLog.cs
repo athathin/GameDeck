@@ -149,9 +149,12 @@ public class SessionLog
         _saves = false
     };
 
-    /// <summary>The games played on the paired devices, with their time (from their sessions), most played first.</summary>
-    public List<(string Name, string Device, long Seconds)> DeviceGames() =>
-        _sessions.Where(s => s.Device is not null)
+    /// <summary>
+    /// The games played on the paired devices, with their time (from their sessions), most played first. The devices in
+    /// <paramref name="except"/> are left out: the linked PCs whose whole game list (with their playtime) is here.
+    /// </summary>
+    public List<(string Name, string Device, long Seconds)> DeviceGames(IReadOnlyCollection<string>? except = null) =>
+        _sessions.Where(s => s.Device is not null && (except is null || !except.Contains(s.Device)))
             .GroupBy(s => (Key: s.Key.ToUpperInvariant(), s.Device))
             .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name,
                           Device: g.OrderByDescending(s => s.StartUtc).First().DeviceName ?? "another device",
@@ -323,12 +326,12 @@ public class SessionLog
 
         var week = _sessions
             .Where(s => DateOnly.FromDateTime(s.StartUtc.ToLocalTime()) >= monday)
-            .Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key))
+            .Where(s => !Excluded(s, excludeKeys))
             .ToList();
 
         if (week.Count > 0)
         {
-            var top = week.GroupBy(s => s.Key).Select(g => (Name: Label(g.First()), Seconds: g.Sum(s => s.Seconds)))
+            var top = week.GroupBy(GameKey, StringComparer.OrdinalIgnoreCase).Select(g => (Name: Label(g.First()), Seconds: g.Sum(s => s.Seconds)))
                 .OrderByDescending(g => g.Seconds).First();
             lines.Add($"Most played: {top.Name} ({Game.FormatPlaytime(top.Seconds)})");
 
@@ -351,7 +354,7 @@ public class SessionLog
     /// </summary>
     public WeekRecap? RecapOf(DateOnly monday, IReadOnlySet<string>? excludeKeys = null)
     {
-        var mine = _sessions.Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key)).ToList();
+        var mine = _sessions.Where(s => !Excluded(s, excludeKeys)).ToList();
         var perDay = PerDay(mine);
 
         long WeekSeconds(DateOnly start) => Enumerable.Range(0, 7).Sum(d => perDay.GetValueOrDefault(start.AddDays(d)));
@@ -368,7 +371,7 @@ public class SessionLog
             .ToList();
         if (week.Count > 0)
         {
-            var top = week.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            var top = week.GroupBy(GameKey, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name, Seconds: g.Sum(s => s.Seconds)))
                 .MaxBy(g => g.Seconds);
             details.Add($"Most played: {top.Name} ({Game.FormatPlaytime(top.Seconds)}).");
@@ -390,12 +393,12 @@ public class SessionLog
     public (Dictionary<DateOnly, long> Days, List<(string Name, long Seconds)> Top) WeekFacts(DateOnly monday,
         IReadOnlySet<string>? excludeKeys = null, int top = 3)
     {
-        var mine = _sessions.Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key)).ToList();
+        var mine = _sessions.Where(s => !Excluded(s, excludeKeys)).ToList();
         var perDay = PerDay(mine);
         var days = Enumerable.Range(-7, 14).Select(monday.AddDays).ToDictionary(d => d, d => perDay.GetValueOrDefault(d));
 
         var games = mine.Where(s => DateOnly.FromDateTime(s.StartUtc.ToLocalTime()) is var day && day >= monday && day < monday.AddDays(7))
-            .GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(GameKey, StringComparer.OrdinalIgnoreCase)
             .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name, Seconds: g.Sum(s => s.Seconds)))
             .OrderByDescending(g => g.Seconds)
             .Take(top)
@@ -427,12 +430,12 @@ public class SessionLog
         var lines = new List<string>();
         var sessions = _sessions
             .Where(s => s.StartUtc.ToLocalTime().Year == year)
-            .Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key))
+            .Where(s => !Excluded(s, excludeKeys))
             .ToList();
 
         if (sessions.Count > 0)
         {
-            var top = sessions.GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            var top = sessions.GroupBy(GameKey, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name, Seconds: g.Sum(s => s.Seconds)))
                 .OrderByDescending(g => g.Seconds).Take(3).ToList();
             lines.Add("Most played: " + string.Join(",  ", top.Select((g, i) => $"{i + 1}. {g.Name} ({Game.FormatPlaytime(g.Seconds)})")));
@@ -441,8 +444,8 @@ public class SessionLog
             lines.Add($"Longest session: {Game.FormatPlaytime(longest.Seconds)} ({longest.Name}, {longest.StartUtc.ToLocalTime():d MMMM})");
 
             // games whose first session ever is from this year
-            var firsts = _sessions.Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key))
-                .GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            var firsts = _sessions.Where(s => !Excluded(s, excludeKeys))
+                .GroupBy(GameKey, StringComparer.OrdinalIgnoreCase)
                 .Count(g => g.Min(s => s.StartUtc).ToLocalTime().Year == year);
             if (firsts > 0)
                 lines.Add(firsts == 1 ? "1 game played for the first time" : $"{firsts} games played for the first time");
@@ -466,7 +469,8 @@ public class SessionLog
     /// </summary>
     public GameHistory? History(Game game, int weeks = 20, DateTime? now = null)
     {
-        var mine = _sessions.Where(s => s.Key.Equals(game.LaunchTarget, StringComparison.OrdinalIgnoreCase)).ToList();
+        // (with the play on the linked PCs: the same game there)
+        var mine = _sessions.Where(s => GameKey(s).Equals(game.LaunchTarget, StringComparison.OrdinalIgnoreCase)).ToList();
         if (mine.Count == 0) return null;
 
         var perDay = PerDay(mine);
@@ -529,9 +533,9 @@ public class SessionLog
     {
         var query = _sessions.AsEnumerable();
         if (game is not null)
-            query = query.Where(s => s.Key.Equals(game.LaunchTarget, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(s => GameKey(s).Equals(game.LaunchTarget, StringComparison.OrdinalIgnoreCase));
         if (excludeKeys is { Count: > 0 })
-            query = query.Where(s => !excludeKeys.Contains(s.Key));
+            query = query.Where(s => !Excluded(s, excludeKeys));
 
         return query
             .OrderByDescending(s => s.StartUtc)
@@ -543,8 +547,23 @@ public class SessionLog
 
     // ---------- helpers ----------
 
-    /// <summary>The game's name, with the phone it was played on when it wasn't this PC ("Balatro (Pixel 8 Pro)").</summary>
-    private static string Label(Session s) => s.DeviceName is null ? s.Name : $"{s.Name} ({s.DeviceName})";
+    /// <summary>
+    /// The game's name, with the phone it was played on when it wasn't this PC ("Balatro (Pixel 8 Pro)"). Another PC's
+    /// session is the same game as this PC's (the same launch link), so it has no device in its name.
+    /// </summary>
+    private static string Label(Session s) => s.DeviceName is null || IsOtherPc(s) ? s.Name : $"{s.Name} ({s.DeviceName})";
+
+    /// <summary>A session played on a linked PC (its install id starts with "pc-"; a phone's doesn't).</summary>
+    private static bool IsOtherPc(Session s) => s.Device?.StartsWith("pc-", StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// The game a session counts for: a linked PC's session counts for the same game here (its launch link, without "device:"),
+    /// so the game played on both PCs is one game in the facts; a phone's game stays its own.
+    /// </summary>
+    internal static string GameKey(Session s) => IsOtherPc(s) ? GameOf(s) : s.Key;
+
+    private static bool Excluded(Session s, IReadOnlySet<string>? excludeKeys) =>
+        excludeKeys is { Count: > 0 } && (excludeKeys.Contains(s.Key) || excludeKeys.Contains(GameKey(s)));
 
     internal static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 

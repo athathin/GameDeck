@@ -17,25 +17,16 @@ public partial class MainWindow
 
     private void ShowStats()
     {
-        var played = _library.Games
-            .Where(g => g.PlaytimeSeconds > 0)
-            .OrderByDescending(g => g.PlaytimeSeconds)
-            .ToList();
+        // this PC's games, the linked PCs' (a game on several PCs counts once) and the paired phones' (named with their phone)
+        var (everything, library) = PcGames.Everywhere(_library.Games, _userData.PlaytimeParts, _sessions, skipHidden: false);
+        var total = _library.Games.Sum(g => g.PlaytimeSeconds);   // (this PC's own, for the "undated playtime" note)
 
-        // the games played on the paired phones (their sessions came through Remote) count too, named with their phone
-        var phones = _sessions.DeviceGames();
-
-        var total = played.Sum(g => g.PlaytimeSeconds);
-        var everywhere = total + phones.Sum(p => p.Seconds);
+        var everywhere = everything.Sum(p => p.Seconds);
         StatTotal.Text = everywhere <= 0 ? "0 min" : Game.FormatPlaytime(everywhere);
-        StatPlayed.Text = (played.Count + phones.Count).ToString();
-        StatLibrary.Text = _library.Games.Count(g => !g.IsAddOn).ToString();
+        StatPlayed.Text = everything.Count.ToString();
+        StatLibrary.Text = library.ToString();
 
-        var top = played.Select(g => (Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
-            .Concat(phones.Select(p => (Name: $"{p.Name} ({p.Device})", p.Seconds)))
-            .OrderByDescending(g => g.Seconds)
-            .Take(10)
-            .ToList();
+        var top = everything.Select(p => (p.Name, p.Seconds)).Take(10).ToList();
         var most = Math.Max(1, top.FirstOrDefault().Seconds);
         TopGamesList.ItemsSource = top.Select(g => new TopGame(g.Name, Game.FormatPlaytime(g.Seconds), (double)g.Seconds / most)).ToList();
 
@@ -654,7 +645,8 @@ public partial class MainWindow
                                .ToHashSet(StringComparer.OrdinalIgnoreCase)),
         PlaytimeSourcesChanged: () => _ = LoadLauncherPlaytimeAsync(),
         GetLaunchers: _library.FoundLaunchers,
-        SetLauncherShown: SetLauncherShown);
+        SetLauncherShown: SetLauncherShown,
+        PlaytimeParts: _userData.PlaytimeParts);
 
     // ---------- clicking on the grid ----------
 

@@ -65,6 +65,14 @@ public class UserDataService
     public void SetExternalPlaytime(Dictionary<string, SteamPlaytime.Played> played) =>
         _external = new Dictionary<string, SteamPlaytime.Played>(played, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// A game's playtime in its two parts: what GameDeck counted on this PC, and what the launcher counted (for the whole
+    /// account, so on every PC). Linked PCs add up the first and take the highest of the second (PcGames.Combine).
+    /// </summary>
+    public (long Own, long Launcher) PlaytimeParts(string launchTarget) => (
+        _entries.TryGetValue(launchTarget, out var entry) ? entry.PlaytimeSeconds : 0,
+        _external.TryGetValue(launchTarget, out var played) ? played.Seconds : 0);
+
     private long PlaytimeOf(string launchTarget, long own) =>
         _external.TryGetValue(launchTarget, out var played) ? Math.Max(own, played.Seconds) : own;
 

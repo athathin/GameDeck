@@ -220,7 +220,11 @@ public partial class SettingsView : UserControl
             var remove = new Button { Content = "Remove", Style = (Style)FindResource("CardButton"), Margin = new Thickness(20, 0, 0, 0),
                                       VerticalAlignment = VerticalAlignment.Center };
             var id = device.Id;
-            remove.Click += (_, _) => RemoteDevices.Remove(id);   // (the list is shown again through RemoteDevices.Changed)
+            remove.Click += (_, _) =>
+            {
+                RemoteDevices.Remove(id);   // (the list is shown again through RemoteDevices.Changed)
+                PcGames.ForgetDevice(id);   // (a linked PC's game list goes with it)
+            };
             DockPanel.SetDock(remove, Dock.Right);
 
             RemoteDevicesList.Children.Add(new DockPanel

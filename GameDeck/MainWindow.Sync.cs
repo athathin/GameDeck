@@ -11,6 +11,13 @@ public partial class MainWindow
     /// <summary>A sync shortly after start-up, then every 10 minutes and a few seconds after each game: nothing when no PC is linked.</summary>
     private void StartPcSync()
     {
+        LinkedPcs.OwnGames = () => _library.Games.ToList();
+        LinkedPcs.OwnPlaytime = _userData.PlaytimeParts;
+        PcGames.Changed += () =>
+        {
+            if (_view == "Stats") Refresh();   // (another PC's games arrived or went)
+        };
+
         _pcSyncTimer.Tick += async (_, _) => await SyncPcsAsync();
         _pcSyncTimer.Start();
 
