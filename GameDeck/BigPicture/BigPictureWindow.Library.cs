@@ -136,7 +136,7 @@ public partial class BigPictureWindow
 
     private const string ManualSource = "Manual";   // games added by hand: shown as "Other"
 
-    private static string LauncherName(string source) => source == ManualSource ? "Other" : source;
+    private static string LauncherName(string source) => Launchers.DisplayName(source);
 
     /// <summary>A line under the tabs saying what the list is narrowed down by.</summary>
     private void UpdateFilterSummary()

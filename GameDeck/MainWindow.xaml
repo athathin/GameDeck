@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:GameDeck.Controls"
         xmlns:views="clr-namespace:GameDeck.Views"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="GameDeck" Height="720" Width="1200" MinWidth="1000" MinHeight="520"
         Background="{DynamicResource AppBg}"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -78,12 +79,85 @@
         <LinearGradientBrush x:Key="FakeCover5" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#E8C14F" Offset="0"/><GradientStop Color="#7A5A2A" Offset="1"/></LinearGradientBrush>
         <LinearGradientBrush x:Key="FakeCover6" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#4F7BE8" Offset="0"/><GradientStop Color="#1B2A5E" Offset="1"/></LinearGradientBrush>
 
-        <!-- section headings in the filter panel -->
-        <Style x:Key="FilterHeader" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource AccentHover}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
+        <!-- the filter panel's width (FilterButton_Click lines it up with its icon) and that of one filter: two side by side -->
+        <sys:Double x:Key="FilterPanelWidth">640</sys:Double>
+        <sys:Double x:Key="FilterOptionWidth">212</sys:Double>
+
+        <!-- the filter panel, built like Big Picture's lists: its sections down the left (with how many of their filters are on) -->
+        <Style x:Key="FilterNavItem" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="GroupName" Value="FilterSection"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="item" Background="Transparent" CornerRadius="6" Padding="14,9,10,9" Margin="0,0,0,2"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="item" Property="Background" Value="{DynamicResource HoverBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="item" Property="Background" Value="{DynamicResource RaisedBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="item" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- one filter of a section: a row with its name, and a tick (round for the sort orders) on the right, like Big Picture -->
+        <Style x:Key="FilterOption" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Margin" Value="0,0,8,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="row" Background="{DynamicResource RaisedBg}" CornerRadius="6" Padding="12,0,10,0" Height="36"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <DockPanel>
+                                <Border x:Name="box" DockPanel.Dock="Right" Width="18" Height="18" CornerRadius="4" Margin="10,0,0,0"
+                                        VerticalAlignment="Center" Background="Transparent" BorderBrush="{DynamicResource TextMuted}" BorderThickness="1.5">
+                                    <Path x:Name="tick" Data="M4,9 L7.5,12.5 L14,5.5" Visibility="Collapsed" Stroke="White" StrokeThickness="2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="-1.5"/>
+                                </Border>
+                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Setter TargetName="box" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <!-- a sort order (only one at a time): a round box -->
+                            <Trigger Property="Tag" Value="radio">
+                                <Setter TargetName="box" Property="CornerRadius" Value="9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- "All games / Favorites / Recently played / Stats" tabs: grey text, white + blue underline when selected -->
@@ -215,6 +289,11 @@
                            FontSize="14" Margin="16,6,0,0" VerticalAlignment="Center"/>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <!-- the launchers installed on this PC, each opens with a click (MainWindow.Launchers.cs), then a thin line -->
+                    <StackPanel x:Name="LauncherBarPanel" Orientation="Horizontal" Visibility="Collapsed">
+                        <StackPanel x:Name="LauncherBar" Orientation="Horizontal"/>
+                        <Border Width="1" Height="24" Margin="14,0,6,0" Background="{DynamicResource HoverBg}" VerticalAlignment="Center"/>
+                    </StackPanel>
                     <Button x:Name="BigPictureButton" Style="{StaticResource IconButton}"
                             FocusVisualStyle="{x:Null}" Content="&#xE7FC;"
                             Click="BigPictureButton_Click" ToolTip="Big Picture mode: full screen, for a controller (F11)"/>
@@ -319,53 +398,46 @@
                     <!-- the filter panel (like Steam's "Library Filters"); its lists are filled in when it opens -->
                     <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterButton}" Placement="Bottom"
                            StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                        <Border Width="540" Margin="0,6,14,14" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource RaisedBg}" BorderThickness="1"
-                                CornerRadius="10" Padding="24,20,24,22">
+                        <Border Width="{StaticResource FilterPanelWidth}" Margin="0,6,14,14" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource RaisedBg}" BorderThickness="1"
+                                CornerRadius="10">
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.55" Color="Black"/>
                             </Border.Effect>
-                            <StackPanel>
-                                <TextBlock Text="Library Filters" Foreground="{DynamicResource TextPrimary}" FontSize="22" FontWeight="SemiBold"/>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                                <ScrollViewer MaxHeight="430" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <Grid Margin="0,0,10,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
+                                <!-- the title, and "Clear all" while a filter is on -->
+                                <DockPanel Margin="22,16,16,12">
+                                    <Button x:Name="FilterClearButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="Clear all"
+                                            Padding="12,5" FontSize="13" Click="FilterClearButton_Click" ToolTip="Every launcher, category and genre; hidden games not shown. The sort order stays."/>
+                                    <TextBlock Text="Library Filters" Foreground="{DynamicResource TextPrimary}" FontSize="20" FontWeight="SemiBold"
+                                               VerticalAlignment="Center"/>
+                                </DockPanel>
 
-                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                            <TextBlock Text="LAUNCHER" Style="{StaticResource FilterHeader}"/>
-                                            <StackPanel x:Name="LauncherList"/>
+                                <!-- left: the sections (Sort by, Launcher, Category...); right: the chosen section's filters, two per row -->
+                                <Grid Grid.Row="1" Height="344">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="176"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
 
-                                            <TextBlock Text="STATUS" Style="{StaticResource FilterHeader}" Margin="0,22,0,10"/>
-                                            <StackPanel x:Name="StatusList"/>
+                                    <Border Background="{DynamicResource AppBg}" CornerRadius="0,0,0,10" Padding="8,8,8,8">
+                                        <StackPanel x:Name="FilterSections"/>
+                                    </Border>
 
-                                            <TextBlock Text="SMART FILTERS" Style="{StaticResource FilterHeader}" Margin="0,22,0,10"/>
-                                            <StackPanel x:Name="SmartList"/>
-
-                                            <TextBlock Text="SHOW" Style="{StaticResource FilterHeader}" Margin="0,22,0,10"/>
-                                            <CheckBox x:Name="HiddenCheckBox" Style="{StaticResource DarkCheckBox}"
-                                                      Content="Hidden games" Checked="HiddenCheckBox_Changed" Unchecked="HiddenCheckBox_Changed"/>
-                                            <!-- Steam DLC and soundtracks installed as apps of their own (only offered when there are some) -->
-                                            <CheckBox x:Name="AddOnsCheckBox" Style="{StaticResource DarkCheckBox}" Margin="0,10,0,0"
-                                                      Content="DLC and soundtracks" Checked="AddOnsCheckBox_Changed" Unchecked="AddOnsCheckBox_Changed"/>
+                                    <ScrollViewer x:Name="FilterOptionsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled" Padding="14,10,6,10">
+                                        <StackPanel>
+                                            <TextBlock x:Name="FilterNote" Foreground="{DynamicResource TextMuted}" FontSize="13" TextWrapping="Wrap"
+                                                       Margin="2,2,10,10" Visibility="Collapsed"/>
+                                            <WrapPanel x:Name="FilterOptions" ItemWidth="{StaticResource FilterOptionWidth}"/>
                                         </StackPanel>
-
-                                        <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                                            <TextBlock Text="SORT BY" Style="{StaticResource FilterHeader}"/>
-                                            <StackPanel x:Name="SortList"/>
-
-                                            <TextBlock Text="CATEGORY" Style="{StaticResource FilterHeader}" Margin="0,22,0,10"/>
-                                            <StackPanel x:Name="CategoryList"/>
-
-                                            <TextBlock Text="GENRE" Style="{StaticResource FilterHeader}" Margin="0,22,0,10"/>
-                                            <StackPanel x:Name="GenreList"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </ScrollViewer>
-                            </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Grid>
                         </Border>
                     </Popup>
                 </StackPanel>
@@ -496,12 +568,35 @@
                                     <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
-                                <!-- star badge for favorites -->
-                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
-                                        Background="#99000000" CornerRadius="10" Padding="6,1" IsHitTestVisible="False"
-                                        Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="★" Foreground="#FFC857" FontSize="14"/>
-                                </Border>
+                                <!-- top right: the star of a favorite, then the badge of the launcher the game comes from -->
+                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Orientation="Horizontal">
+                                    <Border Background="#99000000" CornerRadius="10" Padding="6,1" IsHitTestVisible="False" Margin="0,0,5,0"
+                                            Height="22" VerticalAlignment="Center"
+                                            Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="★" Foreground="#FFC857" FontSize="14" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <Border Background="#99000000" CornerRadius="11" Height="22" MinWidth="22" Padding="4,0"
+                                            VerticalAlignment="Center" ToolTip="{Binding SourceTip}"
+                                            Visibility="{Binding HasSourceBadge, Converter={StaticResource BoolToVis}}">
+                                        <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <Image Source="{Binding SourceIcon}" Width="14" Height="14" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <!-- the launcher isn't installed (so no icon): its short name instead -->
+                                            <TextBlock Text="{Binding SourceTag}" Foreground="White" FontSize="10" FontWeight="SemiBold"
+                                                       Margin="2,0" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SourceIcon}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
 
                                 <!-- the rating, bottom right ("4 ★": a number, so it isn't taken for the favorite star) -->
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,7"

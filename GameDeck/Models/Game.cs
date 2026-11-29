@@ -368,6 +368,22 @@ public class Game : INotifyPropertyChanged
     [JsonIgnore]
     public string SourceText => Source == "Manual" ? "Added by hand" : Source;
 
+    /// <summary>A game from a launcher (not added by hand) wears that launcher's badge on its tile.</summary>
+    [JsonIgnore]
+    public bool HasSourceBadge => !IsRandomTile && Source is not ("" or "Manual");
+
+    /// <summary>The badge's picture: the launcher's own icon from its program on this PC (null when it isn't installed).</summary>
+    [JsonIgnore]
+    public ImageSource? SourceIcon => HasSourceBadge ? Services.Launchers.Icon(Source) : null;
+
+    /// <summary>The badge without an icon: the launcher's name, short ("Steam", "EA", "B.net").</summary>
+    [JsonIgnore]
+    public string SourceTag => Services.Launchers.ShortName(Source);
+
+    /// <summary>The badge's tooltip: "From Steam", "From Epic Games"...</summary>
+    [JsonIgnore]
+    public string SourceTip => "From " + Services.Launchers.DisplayName(Source);
+
     /// <summary>The Steam app id for Steam games, otherwise null.</summary>
     [JsonIgnore]
     public string? SteamAppId =>

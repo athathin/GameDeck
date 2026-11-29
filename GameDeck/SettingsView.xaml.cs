@@ -31,6 +31,40 @@ public partial class SettingsView : UserControl
 
     public event EventHandler? RemoteChanged;
 
+    /// <summary>A launcher was turned on (true) or off in Library › Launchers.</summary>
+    public event Action<string, bool>? LauncherToggled;
+
+    /// <summary>
+    /// Library › Launchers: one switch per launcher the scan found games for. Before the first scan of this run the list isn't
+    /// known yet (<paramref name="scanned"/> false): it says so, and is filled in once the scan is done.
+    /// </summary>
+    public void ShowLaunchers(IReadOnlyList<(string Source, int Games)> launchers, bool scanned)
+    {
+        LauncherSwitches.Children.Clear();
+
+        if (launchers.Count == 0)
+        {
+            LauncherSwitches.Children.Add(new Border
+            {
+                Style = (Style)FindResource("SettingCard"),
+                Child = new TextBlock
+                {
+                    Text = scanned ? "No launcher with games was found on this PC." : "Looking for your launchers…",
+                    Style = (Style)FindResource("SettingNote")
+                }
+            });
+            return;
+        }
+
+        var hidden = SettingsService.HiddenLaunchers;
+        foreach (var (source, games) in launchers)
+        {
+            var chosen = source;
+            LauncherSwitches.Children.Add(LauncherRows.Switch(chosen, games, !hidden.Contains(chosen),
+                on => LauncherToggled?.Invoke(chosen, on)));
+        }
+    }
+
     public SettingsView()
     {
         InitializeComponent();

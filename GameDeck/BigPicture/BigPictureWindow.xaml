@@ -236,12 +236,33 @@
                                         <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
 
-                                    <!-- star badge for favorites -->
-                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
-                                            Background="#99000000" CornerRadius="12" Padding="7,1"
-                                            Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="★" Foreground="#FFC857" FontSize="17"/>
-                                    </Border>
+                                    <!-- top right: the star of a favorite, then the badge of the launcher the game comes from -->
+                                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Orientation="Horizontal">
+                                        <Border Background="#99000000" CornerRadius="13" Padding="7,1" Height="26" Margin="0,0,6,0"
+                                                Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="★" Foreground="#FFC857" FontSize="17" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <Border Background="#99000000" CornerRadius="13" Height="26" MinWidth="26" Padding="5,0"
+                                                Visibility="{Binding HasSourceBadge, Converter={StaticResource BoolToVis}}">
+                                            <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Image Source="{Binding SourceIcon}" Width="17" Height="17" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                <!-- the launcher isn't installed (so no icon): its short name instead -->
+                                                <TextBlock Text="{Binding SourceTag}" Foreground="White" FontSize="12" FontWeight="SemiBold"
+                                                           Margin="2,0" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SourceIcon}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
 
                                     <!-- the rating, bottom right ("4 ★", like the desktop's tiles) -->
                                     <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10"

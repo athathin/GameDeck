@@ -65,7 +65,7 @@ public static class LaunchService
         }
     }
 
-    private static string? FindSteamExe()
+    internal static string? FindSteamExe()
     {
         const string key = @"HKEY_CURRENT_USER\Software\Valve\Steam";
 

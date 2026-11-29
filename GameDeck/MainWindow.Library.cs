@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GameDeck.Models;
 using GameDeck.Services;
+using GameDeck.Views;
 
 namespace GameDeck;
 
@@ -314,7 +315,7 @@ public partial class MainWindow
         BuildFilterPanel();
 
         // the panel is wider than the icon: line up its right edge with the icon
-        FilterPopup.HorizontalOffset = FilterButton.ActualWidth - 540 - 14;
+        FilterPopup.HorizontalOffset = FilterButton.ActualWidth - (double)FindResource("FilterPanelWidth") - 14;
         FilterPopup.IsOpen = true;
     }
 
@@ -323,7 +324,7 @@ public partial class MainWindow
     /// <summary>Games added with "Add games" have the source "Manual"; the filters call them "Other".</summary>
     private const string ManualSource = "Manual";
 
-    private static string LauncherName(string source) => source == ManualSource ? "Other" : source;
+    private static string LauncherName(string source) => Launchers.DisplayName(source);
 
     private void UpdateFilterChips()
     {
@@ -405,7 +406,14 @@ public partial class MainWindow
     private void ClearAllFilters_MouseDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        ClearFilters();
+    }
 
+    /// <summary>"Clear all" in the filter panel: the same as the x next to the search box.</summary>
+    private void FilterClearButton_Click(object sender, RoutedEventArgs e) => ClearFilters();
+
+    private void ClearFilters()
+    {
         _sourceFilters.Clear();
         _categoryFilters.Clear();
         _statusFilters.Clear();
@@ -416,161 +424,239 @@ public partial class MainWindow
         FiltersChanged();
     }
 
-    /// <summary>Fills the panel with the launchers and categories that exist right now, ticked as currently chosen.</summary>
+    // ---------- the filter panel: its sections down the left, the chosen section's filters on the right ----------
+
+    private enum FilterSection { Sort, Launcher, Category, Genre, Status, Smart, Show }
+
+    /// <summary>The section shown when the panel opens: the one used last (while GameDeck runs).</summary>
+    private FilterSection _filterSection = FilterSection.Launcher;
+
+    private static readonly (string Text, SortMode Mode)[] SortChoices =
+    [
+        ("Name (A–Z)", SortMode.Name), ("Most played", SortMode.Playtime), ("Recently played", SortMode.LastPlayed),
+        ("Launcher", SortMode.Source), ("Largest first", SortMode.Size), ("Highest rated", SortMode.Rating)
+    ];
+
+    /// <summary>Fills the panel with what exists right now (launchers, categories, genres...), ticked as currently chosen.</summary>
     private void BuildFilterPanel()
     {
-        // launchers (pick any number: games from any ticked launcher are shown)
-        LauncherList.Children.Clear();
-        foreach (var source in _library.Games.Select(g => g.Source).Append(ManualSource).Distinct()   // "Other" is always offered
-                     .OrderBy(s => s == ManualSource)                       // and goes last
-                     .ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase))
-        {
-            var chosen = source;
-            LauncherList.Children.Add(FilterCheckBox(LauncherName(chosen), _sourceFilters.Contains(chosen), on =>
-            {
-                if (on) _sourceFilters.Add(chosen); else _sourceFilters.Remove(chosen);
-                Refresh();
-            }));
-        }
+        // (hidden, not collapsed: the title row keeps its height)
+        FilterClearButton.Visibility = HasActiveFilters ? Visibility.Visible : Visibility.Hidden;
 
-        // categories
-        CategoryList.Children.Clear();
-        var categories = AllCategories();
-        if (categories.Count == 0)
+        FilterSections.Children.Clear();
+        foreach (var (section, name, badge, isCount) in new[]
+                 {
+                     (FilterSection.Sort, "Sort by", SortChoices.First(s => s.Mode == _sort).Text, false),
+                     (FilterSection.Launcher, "Launcher", Count(_sourceFilters.Count), true),
+                     (FilterSection.Category, "Category", Count(_categoryFilters.Count), true),
+                     (FilterSection.Genre, "Genre", Count(_genreFilters.Count), true),
+                     (FilterSection.Status, "Status", Count(_statusFilters.Count), true),
+                     (FilterSection.Smart, "Smart filters", Count(_smartFilters.Count), true),
+                     (FilterSection.Show, "Show", Count((_showHidden ? 1 : 0) + (_showAddOns ? 1 : 0)), true)
+                 })
         {
-            CategoryList.Children.Add(new TextBlock
+            var chosen = section;
+            var nav = new RadioButton
             {
-                Text = "None yet. Right-click a game, then Categories › New category…",
-                Foreground = ThemeService.TextMuted,
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
-        foreach (var category in categories)
-        {
-            var chosen = category;
-            CategoryList.Children.Add(FilterCheckBox(chosen, _categoryFilters.Contains(chosen), on =>
-            {
-                if (on) _categoryFilters.Add(chosen); else _categoryFilters.Remove(chosen);
-                Refresh();
-            }));
-        }
-
-        // status (Playing / Completed / ...)
-        StatusList.Children.Clear();
-        foreach (var status in Enum.GetValues<GameStatus>().Where(s => s != GameStatus.None))
-        {
-            var chosen = status;
-            StatusList.Children.Add(FilterCheckBox(chosen.Label(), _statusFilters.Contains(chosen), on =>
-            {
-                if (on) _statusFilters.Add(chosen); else _statusFilters.Remove(chosen);
-                Refresh();
-            }));
-        }
-
-        // genres (from the Steam store or GOG, see GameInfoService)
-        GenreList.Children.Clear();
-        var genres = _library.Games.SelectMany(g => g.Genres).Distinct(StringComparer.CurrentCultureIgnoreCase)
-            .OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList();
-        if (genres.Count == 0)
-        {
-            GenreList.Children.Add(new TextBlock
-            {
-                Text = SettingsService.OnlineCovers
-                    ? "None yet. Games get their genres from the Steam store in the background (games that aren't on Steam get none)."
-                    : "Games get their genres from the Steam store while \"Download cover art from the internet\" is on.",
-                Foreground = ThemeService.TextMuted,
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
-        foreach (var genre in genres)
-        {
-            var chosen = genre;
-            GenreList.Children.Add(FilterCheckBox(chosen, _genreFilters.Contains(chosen), on =>
-            {
-                if (on) _genreFilters.Add(chosen); else _genreFilters.Remove(chosen);
-                Refresh();
-            }));
-        }
-
-        // smart filters (Never played, Played under 1 hour, Recently added)
-        SmartList.Children.Clear();
-        foreach (var smart in Enum.GetValues<SmartFilter>())
-        {
-            var chosen = smart;
-            SmartList.Children.Add(FilterCheckBox(chosen.Label(), _smartFilters.Contains(chosen), on =>
-            {
-                if (on) _smartFilters.Add(chosen); else _smartFilters.Remove(chosen);
-                Refresh();
-            }));
-        }
-
-        _buildingFilterPanel = true;
-        HiddenCheckBox.IsChecked = _showHidden;
-        AddOnsCheckBox.IsChecked = _showAddOns;
-        AddOnsCheckBox.Visibility = _showAddOns || _library.Games.Any(g => g.IsAddOn) ? Visibility.Visible : Visibility.Collapsed;
-        _buildingFilterPanel = false;
-
-        // sort order (one of four)
-        SortList.Children.Clear();
-        void AddSort(string text, SortMode mode)
-        {
-            var radio = new RadioButton
-            {
-                Content = new TextBlock { Text = text },
-                GroupName = "LibrarySort",
-                IsChecked = _sort == mode,
-                Style = (Style)FindResource("DarkRadioButton"),
-                Margin = new Thickness(0, 0, 0, 10)
+                Style = (Style)FindResource("FilterNavItem"),
+                Content = SectionLabel(name, badge, isCount),
+                IsChecked = section == _filterSection
             };
-            radio.Checked += (_, _) =>   // attached after IsChecked was set, so building the panel doesn't trigger it
+            System.Windows.Automation.AutomationProperties.SetName(nav, name);
+            nav.Checked += (_, _) =>   // (attached after IsChecked was set: building the panel doesn't count)
             {
-                _sort = mode;
-                SettingsService.SortMode = mode;
-                Refresh();
+                _filterSection = chosen;
+                BuildFilterOptions();
+                FilterOptionsScroll.ScrollToTop();
             };
-            SortList.Children.Add(radio);
+            FilterSections.Children.Add(nav);
         }
-        AddSort("Name (A–Z)", SortMode.Name);
-        AddSort("Most played", SortMode.Playtime);
-        AddSort("Recently played", SortMode.LastPlayed);
-        AddSort("Launcher", SortMode.Source);
-        AddSort("Largest first", SortMode.Size);
-        AddSort("Highest rated", SortMode.Rating);
+
+        BuildFilterOptions();
+
+        static string Count(int n) => n > 0 ? n.ToString(CultureInfo.CurrentCulture) : "";
     }
 
-    private CheckBox FilterCheckBox(string text, bool isChecked, Action<bool> changed)
+    /// <summary>A section's name, and on the right how many of its filters are on (an accent dot with the number) or the sort order.</summary>
+    private static UIElement SectionLabel(string name, string badge, bool isCount)
     {
-        // a TextBlock as content, so a "_" in a name (a category called "Co_op") isn't swallowed as a shortcut marker
-        var box = new CheckBox
+        var row = new DockPanel { LastChildFill = true };
+
+        if (badge.Length > 0)
         {
-            Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis },
-            IsChecked = isChecked,
-            Style = (Style)FindResource("DarkCheckBox"),
-            Margin = new Thickness(0, 0, 0, 10)
-        };
-        // Checked / Unchecked (not Click) so keyboard and screen readers work too; attached after IsChecked was set
-        box.Checked += (_, _) => changed(true);
-        box.Unchecked += (_, _) => changed(false);
-        return box;
+            FrameworkElement right;
+            if (isCount)
+            {
+                var pill = new Border
+                {
+                    CornerRadius = new CornerRadius(9), MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0),
+                    Child = new TextBlock
+                    {
+                        Text = badge, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+                pill.SetResourceReference(Border.BackgroundProperty, "Accent");
+                right = pill;
+            }
+            else
+            {
+                right = new TextBlock { Text = badge, FontSize = 12, FontWeight = FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 78 };
+                right.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+            }
+
+            right.VerticalAlignment = VerticalAlignment.Center;
+            right.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(right, Dock.Right);
+            row.Children.Add(right);
+        }
+
+        row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        return row;
     }
 
-    private bool _buildingFilterPanel;   // true while the code (not the user) sets the panel's boxes
-
-    private void HiddenCheckBox_Changed(object sender, RoutedEventArgs e)
+    /// <summary>The chosen section's filters, two per row (a note instead when it has none yet).</summary>
+    private void BuildFilterOptions()
     {
-        if (_buildingFilterPanel) return;
+        FilterOptions.Children.Clear();
+        FilterNote.Visibility = Visibility.Collapsed;
 
-        _showHidden = HiddenCheckBox.IsChecked == true;
-        Refresh();
+        switch (_filterSection)
+        {
+            case FilterSection.Sort:
+                foreach (var (text, mode) in SortChoices)
+                {
+                    var chosen = mode;
+                    AddFilterOption(text, _sort == mode, on =>
+                    {
+                        if (!on) return;
+                        _sort = chosen;
+                        SettingsService.SortMode = chosen;
+                    }, radio: true);
+                }
+                break;
+
+            case FilterSection.Launcher:
+                // pick any number: games from any ticked launcher are shown ("Other", the games added by hand, is always offered, last)
+                foreach (var source in _library.Games.Select(g => g.Source).Append(ManualSource).Distinct()
+                             .OrderBy(Launchers.Order).ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    var chosen = source;
+                    var games = _library.Games.Count(g => g.Source == chosen && !g.IsAddOn && (_showHidden || !g.IsHidden));
+                    AddFilterOption(LauncherName(chosen), _sourceFilters.Contains(chosen), on => SetIn(_sourceFilters, chosen, on),
+                        icon: chosen == ManualSource ? null : LauncherRows.Icon(chosen, 16), count: games);
+                }
+                FilterNote.Text = "To leave a launcher out of GameDeck altogether, turn it off in Settings › Library › Launchers.";
+                FilterNote.Visibility = Visibility.Visible;
+                break;
+
+            case FilterSection.Category:
+                var categories = AllCategories();
+                if (categories.Count == 0)
+                    ShowFilterNote("None yet. Right-click a game, then Categories › New category…");
+                foreach (var category in categories)
+                {
+                    var chosen = category;
+                    AddFilterOption(chosen, _categoryFilters.Contains(chosen), on => SetIn(_categoryFilters, chosen, on));
+                }
+                break;
+
+            case FilterSection.Genre:
+                // (from the Steam store or GOG, see GameInfoService)
+                var genres = _library.Games.SelectMany(g => g.Genres).Distinct(StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase).ToList();
+                if (genres.Count == 0)
+                    ShowFilterNote(SettingsService.OnlineCovers
+                        ? "None yet. Games get their genres from the Steam store in the background (games that aren't on Steam get none)."
+                        : "Games get their genres from the Steam store while \"Download cover art from the internet\" is on.");
+                foreach (var genre in genres)
+                {
+                    var chosen = genre;
+                    AddFilterOption(chosen, _genreFilters.Contains(chosen), on => SetIn(_genreFilters, chosen, on));
+                }
+                break;
+
+            case FilterSection.Status:
+                foreach (var status in Enum.GetValues<GameStatus>().Where(s => s != GameStatus.None))
+                {
+                    var chosen = status;
+                    AddFilterOption(chosen.Label(), _statusFilters.Contains(chosen), on => SetIn(_statusFilters, chosen, on));
+                }
+                break;
+
+            case FilterSection.Smart:
+                // Never played, Played under 1 hour, Recently added
+                foreach (var smart in Enum.GetValues<SmartFilter>())
+                {
+                    var chosen = smart;
+                    AddFilterOption(chosen.Label(), _smartFilters.Contains(chosen), on => SetIn(_smartFilters, chosen, on));
+                }
+                break;
+
+            case FilterSection.Show:
+                AddFilterOption("Hidden games", _showHidden, on => _showHidden = on);
+                // Steam DLC and soundtracks installed as apps of their own (only offered when there are some)
+                if (_showAddOns || _library.Games.Any(g => g.IsAddOn))
+                    AddFilterOption("DLC and soundtracks", _showAddOns, on => _showAddOns = on);
+                break;
+        }
     }
 
-    private void AddOnsCheckBox_Changed(object sender, RoutedEventArgs e)
+    private static void SetIn<T>(HashSet<T> set, T value, bool on)
     {
-        if (_buildingFilterPanel) return;
+        if (on) set.Add(value); else set.Remove(value);
+    }
 
-        _showAddOns = AddOnsCheckBox.IsChecked == true;
-        Refresh();
+    private void ShowFilterNote(string text)
+    {
+        FilterNote.Text = text;
+        FilterNote.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// One filter: its name (after the launcher's icon, before how many games it has, when given) and a tick. A change applies at
+    /// once: the list behind the panel and the counts in the panel follow.
+    /// </summary>
+    private void AddFilterOption(string text, bool isOn, Action<bool> changed, bool radio = false, UIElement? icon = null, int? count = null)
+    {
+        var content = new DockPanel();
+        if (icon is not null)
+        {
+            ((FrameworkElement)icon).Margin = new Thickness(0, 0, 8, 0);
+            content.Children.Add(icon);
+        }
+        if (count is { } n)
+        {
+            var number = new TextBlock { Text = n.ToString(CultureInfo.CurrentCulture), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            number.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+            DockPanel.SetDock(number, Dock.Right);
+            content.Children.Add(number);
+        }
+        // a TextBlock, so a "_" in a name (a category called "Co_op") isn't swallowed as a shortcut marker
+        content.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = text });
+
+        System.Windows.Controls.Primitives.ToggleButton option = radio
+            ? new RadioButton { GroupName = "LibrarySort", Tag = "radio" }
+            : new CheckBox();
+        option.Style = (Style)FindResource("FilterOption");
+        option.Content = content;
+        option.IsChecked = isOn;
+        System.Windows.Automation.AutomationProperties.SetName(option, text);
+
+        // Checked / Unchecked (not Click) so the keyboard and screen readers work too; attached after IsChecked was set
+        option.Checked += (_, _) => Apply(true);
+        option.Unchecked += (_, _) => Apply(false);
+        FilterOptions.Children.Add(option);
+
+        void Apply(bool on)
+        {
+            changed(on);
+            Refresh();
+            // the counts in the section list and "Clear all" follow (after this click is over: the panel is rebuilt)
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (FilterPopup.IsOpen) BuildFilterPanel();
+            }));
+        }
     }
 }

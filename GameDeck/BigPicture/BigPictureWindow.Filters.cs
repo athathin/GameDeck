@@ -23,7 +23,7 @@ public partial class BigPictureWindow
         var rows = new List<FilterRow> { new("Clear all filters", Activate: ClearFilters) };
 
         var launchers = _library.Select(g => g.Source).Append(ManualSource).Distinct()   // "Other" is always offered
-            .OrderBy(s => s == ManualSource).ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToList();
+            .OrderBy(Launchers.Order).ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (launchers.Count > 0)
         {
             rows.Add(new FilterRow("LAUNCHER", IsHeader: true));

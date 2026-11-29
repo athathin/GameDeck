@@ -101,6 +101,11 @@ public static class SettingsService
 
         public bool RemoteBrowserPage { get; set; } = true;
 
+        public List<string> HiddenLaunchers { get; set; } = [];
+
+        /// <summary>Null until the launcher choice existed (then filled with the launchers of the library already there).</summary>
+        public List<string>? AskedLaunchers { get; set; }
+
         // Ctrl + Alt + G: modifier bits as in GlobalHotkey, and a Windows virtual-key code (0x47 = G)
         public uint QuickLaunchModifiers { get; set; } = GlobalHotkey.Control | GlobalHotkey.Alt;
         public uint QuickLaunchKey { get; set; } = 0x47;
@@ -485,6 +490,37 @@ public static class SettingsService
             Current.RemoteBrowserPage = value;
             Save();
         }
+    }
+
+    /// <summary>
+    /// The launchers whose games are left out of the library (Settings › Library › Launchers, or unticked in the pop-up after
+    /// a scan found them). Their games come back as soon as the launcher is ticked again.
+    /// </summary>
+    public static IReadOnlySet<string> HiddenLaunchers => Current.HiddenLaunchers.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public static void SetLauncherShown(string source, bool shown)
+    {
+        Current.HiddenLaunchers.RemoveAll(s => s.Equals(source, StringComparison.OrdinalIgnoreCase));
+        if (!shown)
+            Current.HiddenLaunchers.Add(source);
+        Save();
+    }
+
+    /// <summary>
+    /// The launchers the user was asked about (the pop-up "which launchers' games should GameDeck show?"): one that isn't here
+    /// yet is new, and the pop-up asks about it. Null until the first scan with this question (see LibraryService).
+    /// </summary>
+    public static IReadOnlyList<string>? AskedLaunchers => Current.AskedLaunchers;
+
+    public static void AddAskedLaunchers(IEnumerable<string> sources)
+    {
+        Current.AskedLaunchers ??= [];
+        foreach (var source in sources)
+        {
+            if (!Current.AskedLaunchers.Contains(source, StringComparer.OrdinalIgnoreCase))
+                Current.AskedLaunchers.Add(source);
+        }
+        Save();
     }
 
     public static uint QuickLaunchModifiers => Current.QuickLaunchModifiers;

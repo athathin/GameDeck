@@ -18,7 +18,9 @@ public record BigPictureSettingsActions(
     Func<Window, string?> ImportBackup,
     Action<Window> Uninstall,
     Func<(IReadOnlyList<Game> Games, IReadOnlySet<string> HiddenKeys)> GetLibrary,
-    Action PlaytimeSourcesChanged);
+    Action PlaytimeSourcesChanged,
+    Func<List<(string Source, int Games)>> GetLaunchers,
+    Action<string, bool> SetLauncherShown);
 
 /// <summary>What the game menu (the controller's Menu button, the right-click menu of the desktop library) can ask of the main window.</summary>
 /// <remarks>Everything here works without a mouse or keyboard: Big Picture asks for text with its own on-screen keyboard and

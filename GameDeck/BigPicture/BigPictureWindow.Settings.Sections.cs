@@ -68,6 +68,8 @@ public partial class BigPictureWindow
         ActionButton("Add games with the Windows file picker", "For a keyboard and mouse", "Open",
             () => Task.FromResult(_actions.AddGames(this))),
 
+        .. LauncherSettings(),
+
         Heading("Playtime"),
         Toggle("Include playtime from your launchers", "The hours Steam, GOG Galaxy or itch counted, when they are more than GameDeck's. Read from this PC",
             () => SettingsService.ImportPlaytime, on =>
@@ -88,6 +90,25 @@ public partial class BigPictureWindow
                 _onlineCoversChanged();
             })
     ];
+
+    /// <summary>Launchers: one switch per launcher the scan found games for (off = its games stay out of the library).</summary>
+    private List<SettingRow> LauncherSettings()
+    {
+        var rows = new List<SettingRow> { Heading("Launchers") };
+        var launchers = _actions.GetLaunchers();
+
+        if (launchers.Count == 0)
+            rows.Add(new("No launchers found yet", "Scan for games first", Value: () => ""));
+
+        foreach (var (source, games) in launchers)
+        {
+            var chosen = source;
+            rows.Add(Toggle(Launchers.DisplayName(chosen), games == 1 ? "1 game. Off: its games aren't shown" : $"{games} games. Off: its games aren't shown",
+                () => !SettingsService.HiddenLaunchers.Contains(chosen), on => _actions.SetLauncherShown(chosen, on)));
+        }
+
+        return rows;
+    }
 
     private static readonly (AppTheme Theme, string Name)[] Themes =
         [(AppTheme.Dark, "Dark"), (AppTheme.Light, "Light"), (AppTheme.System, "Follow Windows")];

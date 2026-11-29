@@ -122,6 +122,7 @@ public partial class MainWindow : Window
             _sessions.RenameKey(oldKey, newKey);
         }
         UpdateTileSizeButton();
+        BuildLauncherBar();
         Refresh();
         _ready = true;
         _ = LoadLauncherPlaytimeAsync();   // the hours Steam, GOG Galaxy and itch counted (read in the background)
@@ -149,7 +150,11 @@ public partial class MainWindow : Window
             await Task.Delay(TimeSpan.FromSeconds(3));
             await ScanQuietlyAsync(spaced: true);   // (skipped when coming to the front just did one)
         }));
-        Activated += (_, _) => _ = ScanQuietlyAsync(spaced: true);
+        Activated += (_, _) =>
+        {
+            _ = ScanQuietlyAsync(spaced: true);
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(AskAboutNewLaunchers));   // (one found while away)
+        };
 
         AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) => _pressedGame = null), handledEventsToo: true);
 

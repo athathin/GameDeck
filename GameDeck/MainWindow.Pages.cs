@@ -207,6 +207,11 @@ public partial class MainWindow
         LibraryChanged();
         SettingsPanel?.SetScanning(false);
         SettingsPanel?.SetGamesStatus($"Scan finished: {_library.Games.Count(g => !g.IsAddOn)} games in your library.");
+
+        Launchers.Forget();   // (a launcher installed or removed since: the bar follows)
+        BuildLauncherBar();
+        ShowLaunchersInSettings();
+        AskAboutNewLaunchers();
     }
 
     /// <summary>
@@ -236,6 +241,9 @@ public partial class MainWindow
 
         if (changed)
             LibraryChanged();
+
+        ShowLaunchersInSettings();
+        AskAboutNewLaunchers();
     }
 
     /// <summary>After a scan found a different library: show it, here and in Big Picture, and read what the new games need.</summary>
@@ -529,6 +537,7 @@ public partial class MainWindow
         view.ExportRequested += SettingsPanel_ExportRequested;
         view.CheckUpdatesRequested += SettingsPanel_CheckUpdatesRequested;
         view.ImportRequested += SettingsPanel_ImportRequested;
+        view.LauncherToggled += SettingsPanel_LauncherToggled;
 
         window.Closed += (_, _) =>
         {
@@ -544,6 +553,7 @@ public partial class MainWindow
 
         _settingsWindow = window;
         window.Show();
+        ShowLaunchersInSettings();
     }
 
     private void Uninstall(Window owner)
@@ -635,7 +645,9 @@ public partial class MainWindow
         GetLibrary: () => (_library.Games.ToList(),
                            _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget)
                                .ToHashSet(StringComparer.OrdinalIgnoreCase)),
-        PlaytimeSourcesChanged: () => _ = LoadLauncherPlaytimeAsync());
+        PlaytimeSourcesChanged: () => _ = LoadLauncherPlaytimeAsync(),
+        GetLaunchers: _library.FoundLaunchers,
+        SetLauncherShown: (source, shown) => _ = SetLauncherShownAsync(source, shown));
 
     // ---------- clicking on the grid ----------
 
