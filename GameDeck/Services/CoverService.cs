@@ -90,6 +90,23 @@ public static class CoverService
         }
     }
 
+    /// <summary>
+    /// The cover of a game that isn't on this PC (a game on the phone, asked for through Remote): looked for by its name like any
+    /// other game's (Steam, SteamGridDB, IGDB) and cached under <paramref name="key"/> ("android:&lt;package&gt;"). Null when
+    /// nothing was found. Never throws.
+    /// </summary>
+    public static async Task<string?> FindCoverByNameAsync(string name, string key)
+    {
+        try
+        {
+            return await GetCoverFileAsync(new Game { Name = name, LaunchTarget = key, Source = "Android" });
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <summary>Forget "no cover found" results so a new scan retries them.</summary>
     public static void ClearMisses()
     {

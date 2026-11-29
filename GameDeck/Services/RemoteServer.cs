@@ -373,7 +373,9 @@ public sealed class RemoteServer : IDisposable
         {
             ("GET", "/api/library") => await OnUi(() => Ok(new { games = _host.Games().Select(Summary).ToList() })),
             ("GET", "/api/now-playing") => await OnUi(() => Ok(NowPlaying())),
-            ("GET", "/api/stats") => await OnUi(() => Ok(Stats())),
+            ("GET", "/api/stats") => await OnUi(() => Ok(Stats(
+                int.TryParse(request.Query.GetValueOrDefault("days"), out var days) ? Math.Clamp(days, 1, 400) : 14))),
+            ("GET", "/api/cover-lookup") => await CoverLookupAsync(request),
             ("POST", "/api/unpair") => Unpair(device),
             _ => Error(404, "Not found.")
         };
@@ -446,7 +448,8 @@ public sealed class RemoteServer : IDisposable
         ? new { playing = true, id = RemoteProtocol.GameId(game.LaunchTarget), name = game.DisplayName, sinceUtc = since }
         : new { playing = false, id = (string?)null, name = (string?)null, sinceUtc = (DateTime?)null };
 
-    private object Stats()
+    /// <param name="days">How many days <c>lastDays</c> holds (today last): 14 for the chart, more for the phone's combined streak.</param>
+    private object Stats(int days)
     {
         var games = _host.Games();
         var perDay = _host.Sessions.SecondsPerDay();
@@ -461,8 +464,8 @@ public sealed class RemoteServer : IDisposable
             thisWeekSeconds = _host.Sessions.SecondsThisWeek(),
             streakDays = current,
             longestStreakDays = longest,
-            lastDays = Enumerable.Range(0, 14)
-                .Select(i => today.AddDays(i - 13))
+            lastDays = Enumerable.Range(0, days)
+                .Select(i => today.AddDays(i - (days - 1)))
                 .Select(day => new { date = day.ToString("yyyy-MM-dd"), seconds = perDay.GetValueOrDefault(day) }),
             mostPlayed = games.Where(g => g.PlaytimeSeconds > 0)
                 .OrderByDescending(g => g.PlaytimeSeconds)
@@ -485,8 +488,29 @@ public sealed class RemoteServer : IDisposable
             file = await Task.Run(() => CoverService.FindCachedCover(game));
         }
 
-        if (file is null) return Error(404, "No cover.");
+        return file is null ? Error(404, "No cover.") : await ImageAsync(file);
+    }
 
+    /// <summary>
+    /// A cover for one of the phone's own games (?name=…&amp;package=…): looked for with this PC's sources and keys (Steam,
+    /// SteamGridDB, IGDB), so the phone needs no keys of its own. Cached on this PC like the PC games' covers.
+    /// </summary>
+    private static async Task<Response> CoverLookupAsync(RemoteRequest request)
+    {
+        var name = request.Query.GetValueOrDefault("name")?.Trim() ?? "";
+        var package = request.Query.GetValueOrDefault("package")?.Trim() ?? "";
+
+        if (name.Length is 0 or > 100 || package.Length is 0 or > 150 || !package.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_'))
+            return Error(400, "Send the game's name and its package.");
+
+        if (!SettingsService.OnlineCovers) return Error(404, "No cover.");
+
+        var file = await CoverService.FindCoverByNameAsync(name, "android:" + package);
+        return file is null ? Error(404, "No cover.") : await ImageAsync(file);
+    }
+
+    private static async Task<Response> ImageAsync(string file)
+    {
         var type = Path.GetExtension(file).ToLowerInvariant() switch
         {
             ".png" => "image/png",
@@ -498,7 +522,7 @@ public sealed class RemoteServer : IDisposable
 
         try
         {
-            return new Response(200, type, await File.ReadAllBytesAsync(file), "private, max-age=3600");
+            return new Response(200, type, await File.ReadAllBytesAsync(file), "private, max-age=86400");
         }
         catch (IOException)
         {
