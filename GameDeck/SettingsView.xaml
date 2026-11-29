@@ -54,6 +54,7 @@
                         <RadioButton Style="{StaticResource SettingsNavItem}" Content="Sound" Tag="&#xE767;" Checked="SectionNav_Checked"/>
                         <RadioButton Style="{StaticResource SettingsNavItem}" Content="Screenshots" Tag="&#xE722;" Checked="SectionNav_Checked"/>
                         <RadioButton Style="{StaticResource SettingsNavItem}" Content="Quick launch" Tag="&#xE765;" Checked="SectionNav_Checked"/>
+                        <RadioButton Style="{StaticResource SettingsNavItem}" Content="Remote" Tag="&#xE8EA;" Checked="SectionNav_Checked"/>
                         <RadioButton Style="{StaticResource SettingsNavItem}" Content="System" Tag="&#xE770;" Checked="SectionNav_Checked"/>
                         <RadioButton Style="{StaticResource SettingsNavItem}" Content="Support" Tag="&#xEB51;" Checked="SectionNav_Checked"/>
                     </StackPanel>
@@ -384,6 +385,35 @@
                                 <TextBlock x:Name="ShortcutHint" Style="{StaticResource SettingNote}" Margin="0,8,0,0"
                                            Text="Click the button, then press the keys you want. Use Ctrl or Alt (or both) together with another key. Press Esc to cancel."/>
                             </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ======================= Remote (RemoteServer) ======================= -->
+                    <StackPanel x:Name="RemoteSection" Visibility="Collapsed">
+                        <TextBlock Text="Use GameDeck from your phone" Style="{StaticResource SettingHeading}" Margin="2,10,0,10"/>
+                        <CheckBox x:Name="RemoteCheckBox" Style="{StaticResource SettingSwitch}"
+                                  Checked="RemoteCheckBox_Changed" Unchecked="RemoteCheckBox_Changed">
+                            <StackPanel>
+                                <TextBlock Text="Let your phone see your library and start games on this PC" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Style="{StaticResource SettingNote}"
+                                           Text="Only devices on your home network can connect, and only the ones you allow here on the PC. Nothing goes over the internet."/>
+                            </StackPanel>
+                        </CheckBox>
+
+                        <!-- only shown while Remote is on -->
+                        <Border x:Name="RemoteAddressPanel" Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="This PC's address" Style="{StaticResource SettingTitle}"/>
+                                <TextBox x:Name="RemoteAddressText" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                         Foreground="{DynamicResource TextPrimary}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0"
+                                         TextWrapping="Wrap" CaretBrush="{DynamicResource TextPrimary}"/>
+                                <TextBlock x:Name="RemoteStatusText" Style="{StaticResource SettingNote}" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="RemoteDevicesHeading" Text="Allowed devices" Style="{StaticResource SettingHeading}"/>
+                        <Border x:Name="RemoteDevicesCard" Style="{StaticResource SettingCard}">
+                            <StackPanel x:Name="RemoteDevicesList"/>
                         </Border>
                     </StackPanel>
 

@@ -491,6 +491,9 @@ public partial class BigPictureWindow
         _launch(game);   // after closing, so the game isn't started behind a full-screen window
     }
 
+    /// <summary>Play pressed in the phone app (Remote) while Big Picture is open: the same as pressing Play here.</summary>
+    public void LaunchFromRemote(Game game) => Launch(game);
+
     private void CloseScreen()
     {
         if (_closing) return;

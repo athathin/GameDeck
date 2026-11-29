@@ -97,6 +97,8 @@ public static class SettingsService
 
         public bool QuickLaunchEnabled { get; set; } = true;
 
+        public bool RemoteEnabled { get; set; }
+
         // Ctrl + Alt + G: modifier bits as in GlobalHotkey, and a Windows virtual-key code (0x47 = G)
         public uint QuickLaunchModifiers { get; set; } = GlobalHotkey.Control | GlobalHotkey.Alt;
         public uint QuickLaunchKey { get; set; } = 0x47;
@@ -451,6 +453,20 @@ public static class SettingsService
         set
         {
             Current.QuickLaunchEnabled = value;
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// Remote: the GameDeck app on a phone (or a browser) on the home network may see the library and start games here, once the
+    /// device was allowed on this PC (see RemoteServer). Off by default.
+    /// </summary>
+    public static bool RemoteEnabled
+    {
+        get => Current.RemoteEnabled;
+        set
+        {
+            Current.RemoteEnabled = value;
             Save();
         }
     }

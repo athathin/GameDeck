@@ -522,6 +522,7 @@ public partial class MainWindow
         view.OnlineCoversChanged += SettingsPanel_OnlineCoversChanged;
         view.PlaytimeSourcesChanged += SettingsPanel_PlaytimeSourcesChanged;
         view.QuickLaunchChanged += SettingsPanel_QuickLaunchChanged;
+        view.RemoteChanged += SettingsPanel_RemoteChanged;
         view.UninstallRequested += SettingsPanel_UninstallRequested;
         view.ScanRequested += SettingsPanel_ScanRequested;
         view.DuplicatesRequested += SettingsPanel_DuplicatesRequested;

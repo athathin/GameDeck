@@ -29,9 +29,23 @@ public partial class SettingsView : UserControl
     // (mouse, keyboard, screen readers).
     private bool _updating;
 
+    public event EventHandler? RemoteChanged;
+
     public SettingsView()
     {
         InitializeComponent();
+
+        // Remote's state and its device list change from elsewhere too (a phone pairing, the server starting): shown while open
+        Loaded += (_, _) =>
+        {
+            RemoteServer.StateChanged += ShowRemote;
+            RemoteDevices.Changed += RemoteDevicesChanged;
+        };
+        Unloaded += (_, _) =>
+        {
+            RemoteServer.StateChanged -= ShowRemote;
+            RemoteDevices.Changed -= RemoteDevicesChanged;
+        };
     }
 
     /// <summary>Shows the current values. Call every time the screen is opened.</summary>
@@ -86,8 +100,94 @@ public partial class SettingsView : UserControl
         ShowQuickLaunchOptions();
         ShowScreenshotFolder();
         ShowBackupFolder();
+        RemoteCheckBox.IsChecked = SettingsService.RemoteEnabled;
+        ShowRemote();
 
         _updating = false;
+    }
+
+    // ---------- Remote (the phone app) ----------
+
+    private void RemoteCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updating) return;
+
+        SettingsService.RemoteEnabled = RemoteCheckBox.IsChecked == true;
+        RemoteChanged?.Invoke(this, EventArgs.Empty);   // the main window starts / stops it (then ShowRemote runs)
+    }
+
+    private void RemoteDevicesChanged() => Dispatcher.BeginInvoke(new Action(ShowRemote));
+
+    /// <summary>The address to use, whether it works, and the allowed devices (each with Remove).</summary>
+    private void ShowRemote()
+    {
+        var on = SettingsService.RemoteEnabled;
+        RemoteAddressPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+
+        if (on)
+        {
+            var addresses = RemoteServer.Addresses();
+
+            if (RemoteServer.Problem is { } problem)
+            {
+                RemoteAddressText.Text = "Not running";
+                RemoteStatusText.Text = problem;
+            }
+            else if (addresses.Count == 0)
+            {
+                RemoteAddressText.Text = "No network";
+                RemoteStatusText.Text = "This PC isn't connected to a home network right now. Remote starts answering as soon as it is.";
+            }
+            else
+            {
+                RemoteAddressText.Text = string.Join("\n", addresses);
+                RemoteStatusText.Text = "The GameDeck app finds this PC on its own. To try it now, open the address in your phone's browser. " +
+                                        "The first time, Windows may ask whether GameDeck may use the network: allow it on private networks.";
+            }
+        }
+
+        var devices = RemoteDevices.All();
+        RemoteDevicesList.Children.Clear();
+
+        if (devices.Count == 0)
+        {
+            RemoteDevicesList.Children.Add(new TextBlock
+            {
+                Style = (Style)FindResource("SettingNote"), Margin = new Thickness(0),
+                Text = on ? "None yet. When a device asks to connect, GameDeck shows its code here on the PC for you to allow."
+                          : "None yet."
+            });
+            return;
+        }
+
+        foreach (var device in devices)
+        {
+            var seen = device.LastSeenUtc is { } last ? $" · last used {last.ToLocalTime():d MMM yyyy, HH:mm}" : "";
+
+            var remove = new Button { Content = "Remove", Style = (Style)FindResource("CardButton"), Margin = new Thickness(20, 0, 0, 0),
+                                      VerticalAlignment = VerticalAlignment.Center };
+            var id = device.Id;
+            remove.Click += (_, _) => RemoteDevices.Remove(id);   // (the list is shown again through RemoteDevices.Changed)
+            DockPanel.SetDock(remove, Dock.Right);
+
+            RemoteDevicesList.Children.Add(new DockPanel
+            {
+                Margin = new Thickness(0, RemoteDevicesList.Children.Count == 0 ? 0 : 14, 0, 0),
+                Children =
+                {
+                    remove,
+                    new StackPanel
+                    {
+                        Children =
+                        {
+                            new TextBlock { Text = device.Name, Style = (Style)FindResource("SettingTitle") },
+                            new TextBlock { Text = $"Allowed {device.PairedUtc.ToLocalTime():d MMM yyyy}{seen}",
+                                            Style = (Style)FindResource("SettingNote") }
+                        }
+                    }
+                }
+            });
+        }
     }
 
     // ---------- the daily backup in a folder ----------

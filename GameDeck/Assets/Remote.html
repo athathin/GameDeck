@@ -1,0 +1,462 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121218">
+<title>GameDeck Remote</title>
+<style>
+  :root {
+    --bg: #121218; --panel: #1c1c26; --raised: #262634; --text: #f2f2f7; --muted: #a0a0b4; --dim: #6e6e82;
+    --accent: #8037fe; --accent-soft: rgba(128, 55, 254, .18); --ok: #3ecf8e; --warn: #ffb547; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  input { font: inherit; }
+  .hidden { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 16px 10px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .brand { font-size: 20px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand small { color: var(--muted); font-weight: 400; font-size: 14px; }
+  .tabs { display: flex; gap: 6px; margin-top: 12px; }
+  .tab { padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+  .tab.on { background: var(--accent); color: #fff; }
+  .search { width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--raised); background: var(--panel); color: var(--text); }
+  .search:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+  main { padding: 4px 16px 32px; }
+  .now { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--accent); }
+  .now .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; }
+  .now b { display: block; }
+  .now span { color: var(--muted); font-size: 13px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+  .tile { background: none; padding: 0; text-align: left; min-width: 0; }
+  .cover { aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--panel); display: flex; align-items: flex-end; position: relative; }
+  .cover img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+  .cover .ph { padding: 8px; font-size: 13px; font-weight: 600; position: relative; }
+  .tile .name { margin-top: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .sub { font-size: 12px; color: var(--dim); }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+
+  .card { background: var(--panel); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .big { font-size: 26px; font-weight: 600; }
+  .label { color: var(--muted); font-size: 13px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin-top: 12px; }
+  .bars div { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .bars div.zero { background: var(--raised); }
+  .list div { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--raised); gap: 10px; }
+  .list div:first-child { border-top: 0; }
+  .list span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list span:last-child { color: var(--muted); flex: none; }
+
+  .sheet-back { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--panel); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .sheet .head { display: flex; gap: 14px; }
+  .sheet .head .cover { width: 96px; flex: none; }
+  .sheet h2 { margin: 0; font-size: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: var(--raised); color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+  .play { width: 100%; margin-top: 16px; padding: 14px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; }
+  .play:disabled { opacity: .5; }
+  .msg { margin-top: 10px; text-align: center; color: var(--muted); min-height: 20px; }
+  .desc { color: var(--muted); margin-top: 14px; white-space: pre-line; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .facts b { display: block; }
+
+  .pair { max-width: 420px; margin: 8vh auto 0; text-align: center; padding: 0 16px; }
+  .pair h1 { font-size: 24px; margin: 0 0 8px; }
+  .pair p { color: var(--muted); }
+  .code { font: 600 44px/1 Consolas, "Roboto Mono", monospace; letter-spacing: 4px; margin: 24px 0 8px; }
+  .primary { padding: 13px 26px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 16px; }
+  .ghost { padding: 8px 14px; border-radius: 10px; background: var(--panel); color: var(--muted); font-size: 13px; }
+  .field { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--raised); background: var(--panel); color: var(--text); margin: 14px 0; text-align: center; }
+  .error { color: var(--bad); }
+</style>
+</head>
+<body>
+
+<!-- pairing: this browser shows a code, the PC asks the user to allow it -->
+<section id="pairView" class="pair hidden">
+  <h1>Connect to <span id="pcName">your PC</span></h1>
+  <p>Give this device a name. GameDeck on the PC will ask you to allow it.</p>
+  <input id="deviceName" class="field" maxlength="40" autocomplete="off">
+  <button id="pairButton" class="primary">Connect</button>
+  <div id="pairWaiting" class="hidden">
+    <div class="code" id="pairCode"></div>
+    <p>Check that the PC shows the same code, then click <b>Allow</b> there.</p>
+  </div>
+  <p id="pairError" class="error"></p>
+</section>
+
+<section id="appView" class="hidden">
+  <header>
+    <div class="top">
+      <div class="brand">GameDeck <small id="pcLabel"></small></div>
+      <button id="forgetButton" class="ghost" title="Disconnect this device">Disconnect</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-tab="library">Library</button>
+      <button class="tab" data-tab="recent">Recent</button>
+      <button class="tab" data-tab="stats">Stats</button>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Search your games" autocomplete="off">
+  </header>
+  <main>
+    <div id="nowPlaying" class="now hidden"><div class="dot"></div><div><b id="nowName"></b><span id="nowSince"></span></div></div>
+    <div id="grid" class="grid"></div>
+    <div id="emptyText" class="empty hidden"></div>
+    <div id="stats" class="hidden"></div>
+  </main>
+</section>
+
+<div id="sheetBack" class="sheet-back hidden">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { } }
+};
+
+let token = store.get("gamedeck-token");
+let games = [];
+let tab = "library";
+const covers = new Map();   // game id -> object URL (or "" when it has none)
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function hours(seconds) {
+  if (!seconds) return "Not played";
+  if (seconds < 60) return "< 1 min";
+  if (seconds < 3600) return Math.floor(seconds / 60) + " min";
+  return Math.floor(seconds / 3600) + " h " + Math.floor(seconds % 3600 / 60) + " min";
+}
+
+function ago(iso) {
+  if (!iso) return "";
+  const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return minutes + " min ago";
+  if (minutes < 1440) return Math.floor(minutes / 60) + " h ago";
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({}, options.headers || {});
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  if (response.status === 401 && token) { forget(); throw new Error("unpaired"); }
+  return response;
+}
+
+// ---------- pairing ----------
+
+function guessDeviceName() {
+  const ua = navigator.userAgent;
+  const android = ua.match(/Android [^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
+  if (android && android[1] && android[1] !== "K") return android[1].trim();
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Android/.test(ua)) return "Android phone";
+  return "Browser";
+}
+
+function showPairing() {
+  $("appView").classList.add("hidden");
+  $("pairView").classList.remove("hidden");
+  $("pairWaiting").classList.add("hidden");
+  $("pairButton").classList.remove("hidden");
+  $("deviceName").value = store.get("gamedeck-device") || guessDeviceName();
+}
+
+$("pairButton").onclick = async () => {
+  const device = $("deviceName").value.trim() || guessDeviceName();
+  store.set("gamedeck-device", device);
+  const digits = new Uint32Array(1);
+  crypto.getRandomValues(digits);
+  const code = String(digits[0] % 1000000).padStart(6, "0");
+
+  $("pairError").textContent = "";
+  $("pairCode").textContent = code.slice(0, 3) + " " + code.slice(3);
+  $("pairWaiting").classList.remove("hidden");
+  $("pairButton").classList.add("hidden");
+
+  try {
+    const response = await fetch("/api/pair", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device, code })
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(answer.error || "The PC didn't allow it.");
+
+    token = answer.token;
+    store.set("gamedeck-token", token);
+    start();
+  } catch (error) {
+    $("pairError").textContent = error.message === "Failed to fetch" ? "Couldn't reach the PC." : error.message;
+    $("pairWaiting").classList.add("hidden");
+    $("pairButton").classList.remove("hidden");
+  }
+};
+
+function forget() {
+  token = null;
+  store.set("gamedeck-token", null);
+  showPairing();
+}
+
+$("forgetButton").onclick = async () => {
+  if (!confirm("Disconnect this device from GameDeck? You can connect it again any time.")) return;
+  try { await api("/api/unpair", { method: "POST" }); } catch { }
+  forget();
+};
+
+// ---------- library ----------
+
+async function start() {
+  $("pairView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  try {
+    const response = await api("/api/library");
+    if (!response.ok) throw new Error();
+    games = (await response.json()).games;
+    render();
+    refreshNowPlaying();
+  } catch (error) {
+    if (error.message !== "unpaired") {
+      $("emptyText").textContent = "Couldn't reach GameDeck on the PC. Is it running, with Remote on?";
+      $("emptyText").classList.remove("hidden");
+    }
+  }
+}
+
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    observer.unobserve(entry.target);
+    loadCover(entry.target.dataset.id, entry.target);
+  }
+}, { rootMargin: "300px" });
+
+async function loadCover(id, box) {
+  if (!covers.has(id)) {
+    covers.set(id, "");
+    try {
+      const response = await api("/api/games/" + id + "/cover");
+      if (response.ok) covers.set(id, URL.createObjectURL(await response.blob()));
+    } catch { }
+  }
+  const url = covers.get(id);
+  if (url && !box.querySelector("img")) {
+    const img = el("img");
+    img.alt = "";
+    img.src = url;
+    box.appendChild(img);
+  }
+}
+
+function coverBox(game) {
+  const box = el("div", "cover");
+  box.dataset.id = game.id;
+  box.style.background = "linear-gradient(160deg, hsl(" + hue(game.name) + " 45% 40%), hsl(" + ((hue(game.name) + 30) % 360) + " 55% 18%))";
+  box.appendChild(el("div", "ph", game.name));
+  observer.observe(box);
+  return box;
+}
+
+function hue(name) {
+  let h = 17;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h % 360);
+}
+
+function render() {
+  const query = $("search").value.trim().toLowerCase();
+  $("search").classList.toggle("hidden", tab === "stats");
+  $("grid").classList.toggle("hidden", tab === "stats");
+  $("stats").classList.toggle("hidden", tab !== "stats");
+  $("emptyText").classList.add("hidden");
+  if (tab === "stats") { renderStats(); return; }
+
+  let shown = games.filter(g => !query || g.name.toLowerCase().includes(query));
+  if (tab === "recent")
+    shown = shown.filter(g => g.lastPlayedUtc).sort((a, b) => new Date(b.lastPlayedUtc) - new Date(a.lastPlayedUtc));
+
+  const grid = $("grid");
+  grid.replaceChildren();
+  for (const game of shown) {
+    const tile = el("button", "tile");
+    tile.appendChild(coverBox(game));
+    tile.appendChild(el("div", "name", game.name));
+    tile.appendChild(el("div", "sub", tab === "recent" ? ago(game.lastPlayedUtc) : (game.playtimeSeconds ? hours(game.playtimeSeconds) : game.source)));
+    tile.onclick = () => openGame(game.id);
+    grid.appendChild(tile);
+  }
+
+  if (shown.length === 0) {
+    $("emptyText").textContent = query ? "No game matches “" + $("search").value.trim() + "”." : tab === "recent" ? "Nothing played yet." : "No games.";
+    $("emptyText").classList.remove("hidden");
+  }
+}
+
+$("search").oninput = render;
+for (const button of document.querySelectorAll(".tab")) {
+  button.onclick = () => {
+    tab = button.dataset.tab;
+    for (const other of document.querySelectorAll(".tab")) other.classList.toggle("on", other === button);
+    render();
+  };
+}
+
+// ---------- a game's page ----------
+
+async function openGame(id) {
+  const sheet = $("sheet");
+  sheet.replaceChildren(el("div", "label", "Loading…"));
+  $("sheetBack").classList.remove("hidden");
+
+  let data;
+  try {
+    const response = await api("/api/games/" + id);
+    if (!response.ok) throw new Error();
+    data = await response.json();
+  } catch {
+    sheet.replaceChildren(el("div", "error", "Couldn't load this game."));
+    return;
+  }
+
+  const game = data.game;
+  const head = el("div", "head");
+  head.appendChild(coverBox(game));
+  const info = el("div");
+  info.appendChild(el("h2", null, game.name));
+  const chips = el("div", "chips");
+  for (const text of [game.source, game.status, game.rating ? "★".repeat(game.rating) : null, game.favorite ? "Favorite" : null, ...(game.genres || []).slice(0, 3)])
+    if (text) chips.appendChild(el("span", "chip", text));
+  info.appendChild(chips);
+  head.appendChild(info);
+  sheet.replaceChildren(head);
+
+  const play = el("button", "play", "Play on PC");
+  const msg = el("div", "msg");
+  play.onclick = async () => {
+    play.disabled = true;
+    msg.textContent = "Starting…";
+    try {
+      const response = await api("/api/games/" + id + "/launch", { method: "POST" });
+      const answer = await response.json();
+      msg.textContent = {
+        started: "Started on the PC. Have fun!",
+        running: "It's already running on the PC.",
+        busy: "Another game is running on the PC.",
+        cancelled: "It didn't start (cancelled on the PC)."
+      }[answer.result] || answer.error || "It didn't start.";
+      if (answer.result === "started") setTimeout(refreshNowPlaying, 4000);
+    } catch {
+      msg.textContent = "Couldn't reach the PC.";
+    }
+    play.disabled = false;
+  };
+  sheet.appendChild(play);
+  sheet.appendChild(msg);
+
+  const facts = el("div", "facts");
+  const fact = (label, value) => { if (!value) return; const d = el("div"); d.appendChild(el("span", "label", label)); d.appendChild(el("b", null, value)); facts.appendChild(d); };
+  fact("Playtime", hours(game.playtimeSeconds));
+  fact("Last played", game.lastPlayedUtc ? ago(game.lastPlayedUtc) : "Never");
+  fact("Achievements", game.achievements);
+  fact("Released", data.released);
+  fact("Developer", (data.developers || []).join(", "));
+  if (data.history && data.history.sessions) {
+    fact("Sessions", String(data.history.sessions));
+    fact("Longest session", hours(data.history.longestSeconds));
+  }
+  sheet.appendChild(facts);
+
+  if (game.leftOff) sheet.appendChild(el("div", "desc", "Left off: " + game.leftOff));
+  if (data.description) sheet.appendChild(el("div", "desc", data.description));
+}
+
+$("sheetBack").onclick = event => { if (event.target === $("sheetBack")) $("sheetBack").classList.add("hidden"); };
+
+// ---------- now playing, stats ----------
+
+async function refreshNowPlaying() {
+  try {
+    const response = await api("/api/now-playing");
+    const now = await response.json();
+    $("nowPlaying").classList.toggle("hidden", !now.playing);
+    if (now.playing) {
+      $("nowName").textContent = "Playing " + now.name;
+      $("nowSince").textContent = "for " + hours(Math.max(0, (Date.now() - new Date(now.sinceUtc)) / 1000 | 0));
+    }
+  } catch { }
+}
+
+async function renderStats() {
+  const box = $("stats");
+  box.replaceChildren(el("div", "label", "Loading…"));
+  let stats;
+  try {
+    stats = await (await api("/api/stats")).json();
+  } catch { box.replaceChildren(el("div", "error", "Couldn't load the stats.")); return; }
+
+  const tiles = el("div", "row2");
+  const tile = (label, value) => { const c = el("div", "card"); c.appendChild(el("div", "label", label)); c.appendChild(el("div", "big", value)); tiles.appendChild(c); };
+  tile("This week", hours(stats.thisWeekSeconds));
+  tile("All time", hours(stats.totalSeconds));
+  tile("Games played", stats.gamesPlayed + " of " + stats.games);
+  tile("Streak", stats.streakDays + (stats.streakDays === 1 ? " day" : " days"));
+
+  const chart = el("div", "card");
+  chart.appendChild(el("div", "label", "Last 14 days"));
+  const bars = el("div", "bars");
+  const max = Math.max(1, ...stats.lastDays.map(d => d.seconds));
+  for (const day of stats.lastDays) {
+    const bar = el("div", day.seconds ? null : "zero");
+    bar.style.height = Math.max(2, day.seconds / max * 100) + "%";
+    bar.title = day.date + ": " + hours(day.seconds);
+    bars.appendChild(bar);
+  }
+  chart.appendChild(bars);
+
+  const top = el("div", "card");
+  top.appendChild(el("div", "label", "Most played"));
+  const list = el("div", "list");
+  for (const game of stats.mostPlayed) {
+    const row = el("div");
+    row.appendChild(el("span", null, game.name));
+    row.appendChild(el("span", null, hours(game.seconds)));
+    list.appendChild(row);
+  }
+  top.appendChild(list);
+
+  box.replaceChildren(tiles, chart, top);
+}
+
+// ---------- start ----------
+
+(async () => {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    $("pcName").textContent = info.pc;
+    $("pcLabel").textContent = "on " + info.pc;
+  } catch { }
+  if (token) start(); else showPairing();
+  setInterval(() => { if (token && !document.hidden) refreshNowPlaying(); }, 15000);
+})();
+</script>
+</body>
+</html>

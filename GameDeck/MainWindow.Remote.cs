@@ -1,0 +1,45 @@
+﻿using GameDeck.Models;
+using GameDeck.Services;
+using GameDeck.Views;
+
+namespace GameDeck;
+
+/// <summary>Remote (Settings › Remote): what the phone app may see and do, answered from the main window's library.</summary>
+public partial class MainWindow
+{
+    private RemoteHost? _remoteHost;
+
+    private RemoteHost RemoteHost => _remoteHost ??= new RemoteHost
+    {
+        Games = () => _library.Games.Where(g => !g.IsHidden && !g.IsAddOn).OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList(),
+        NowPlaying = () => _tracker.RunningGame is { } game && _tracker.RunningSinceUtc is { } since ? (game, since) : null,
+        Launch = LaunchFromRemoteAsync,
+        AskToPair = (device, code) => new RemotePairWindow(device, code).AskAsync(),
+        Sessions = _sessions
+    };
+
+    /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>
+    private void ApplyRemote() => RemoteServer.Apply(Dispatcher, RemoteHost);
+
+    private void SettingsPanel_RemoteChanged(object? sender, EventArgs e) => ApplyRemote();
+
+    /// <summary>
+    /// Play pressed on the phone. Another game running: nothing starts ("busy"), so a press on the couch never piles a second
+    /// game on the first. Big Picture open: it starts from there, like its own Play (Big Picture steps aside for the game).
+    /// </summary>
+    private async Task<string> LaunchFromRemoteAsync(Game game)
+    {
+        if (_tracker.RunningGame is { } running)
+            return ReferenceEquals(running, game) ? "running" : "busy";
+
+        if (_launching) return "busy";
+
+        if (_bigPicture is not null)
+        {
+            _bigPicture.LaunchFromRemote(game);
+            return "started";
+        }
+
+        return await LaunchCoreAsync(game, null) ? "started" : "cancelled";
+    }
+}

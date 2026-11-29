@@ -56,6 +56,8 @@
 
 	<ItemGroup>
 		<Resource Include="Assets\icon.ico" />
+		<!-- the page a phone's browser gets from Remote (RemoteServer) -->
+		<EmbeddedResource Include="Assets\Remote.html" LogicalName="GameDeck.Remote.html" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(GameDeckBeta)' == 'true'">
