@@ -27,6 +27,9 @@ public sealed class RemoteHost
     public required Func<string, string, Task<bool>> AskToPair { get; init; }
 
     public required SessionLog Sessions { get; init; }
+
+    /// <summary>The launch targets of the hidden games (their sessions stay out of what a phone sees).</summary>
+    public required Func<IReadOnlySet<string>> HiddenKeys { get; init; }
 }
 
 /// <summary>
@@ -376,6 +379,9 @@ public sealed class RemoteServer : IDisposable
             ("GET", "/api/stats") => await OnUi(() => Ok(Stats(
                 int.TryParse(request.Query.GetValueOrDefault("days"), out var days) ? Math.Clamp(days, 1, 400) : 14))),
             ("GET", "/api/cover-lookup") => await CoverLookupAsync(request),
+            ("GET", "/api/week") => DateOnly.TryParseExact(request.Query.GetValueOrDefault("monday"), "yyyy-MM-dd", out var monday)
+                ? await OnUi(() => Ok(Week(monday)))
+                : Error(400, "Send the week's Monday (yyyy-MM-dd)."),
             ("POST", "/api/unpair") => Unpair(device),
             _ => Error(404, "Not found.")
         };
@@ -447,6 +453,17 @@ public sealed class RemoteServer : IDisposable
     private object NowPlaying() => _host.NowPlaying() is var (game, since)
         ? new { playing = true, id = RemoteProtocol.GameId(game.LaunchTarget), name = game.DisplayName, sinceUtc = since }
         : new { playing = false, id = (string?)null, name = (string?)null, sinceUtc = (DateTime?)null };
+
+    /// <summary>The week starting <paramref name="monday"/> on this PC, for the phone app's weekly recap: days (that week and the one before) and top games.</summary>
+    private object Week(DateOnly monday)
+    {
+        var (days, top) = _host.Sessions.WeekFacts(monday, _host.HiddenKeys());
+        return new
+        {
+            days = days.OrderBy(d => d.Key).Select(d => new { date = d.Key.ToString("yyyy-MM-dd"), seconds = d.Value }),
+            top = top.Select(t => new { name = t.Name, seconds = t.Seconds })
+        };
+    }
 
     /// <param name="days">How many days <c>lastDays</c> holds (today last): 14 for the chart, more for the phone's combined streak.</param>
     private object Stats(int days)

@@ -268,6 +268,27 @@ public class SessionLog
     }
 
     /// <summary>
+    /// The raw facts of the week starting <paramref name="monday"/> and the week before (for the phone app's weekly recap, which
+    /// adds the phone's own play): seconds per day over those 14 days, and the week's most played games. Hidden games left out.
+    /// </summary>
+    public (Dictionary<DateOnly, long> Days, List<(string Name, long Seconds)> Top) WeekFacts(DateOnly monday,
+        IReadOnlySet<string>? excludeKeys = null, int top = 3)
+    {
+        var mine = _sessions.Where(s => excludeKeys is null || !excludeKeys.Contains(s.Key)).ToList();
+        var perDay = PerDay(mine);
+        var days = Enumerable.Range(-7, 14).Select(monday.AddDays).ToDictionary(d => d, d => perDay.GetValueOrDefault(d));
+
+        var games = mine.Where(s => DateOnly.FromDateTime(s.StartUtc.ToLocalTime()) is var day && day >= monday && day < monday.AddDays(7))
+            .GroupBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name, Seconds: g.Sum(s => s.Seconds)))
+            .OrderByDescending(g => g.Seconds)
+            .Take(top)
+            .ToList();
+
+        return (days, games);
+    }
+
+    /// <summary>
     /// "Your year in games": the hours this calendar year, the days played, the most played games, the longest session, the
     /// busiest month, the favorite day of the week and the games played for the first time. Hidden games are left out of the facts.
     /// </summary>

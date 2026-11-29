@@ -15,7 +15,8 @@ public partial class MainWindow
         NowPlaying = () => _tracker.RunningGame is { } game && _tracker.RunningSinceUtc is { } since ? (game, since) : null,
         Launch = LaunchFromRemoteAsync,
         AskToPair = (device, code) => new RemotePairWindow(device, code).AskAsync(),
-        Sessions = _sessions
+        Sessions = _sessions,
+        HiddenKeys = () => _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase)
     };
 
     /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>
