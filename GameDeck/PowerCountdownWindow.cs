@@ -21,7 +21,8 @@ public sealed class PowerCountdownWindow : Window
     private int _left = Seconds;
     private bool _done;
 
-    private PowerCountdownWindow(AfterGame choice, string gameName)
+    /// <param name="why">The line under the countdown: why the PC is about to sleep or turn off.</param>
+    private PowerCountdownWindow(AfterGame choice, string why)
     {
         _choice = choice;
 
@@ -40,7 +41,7 @@ public sealed class PowerCountdownWindow : Window
         var message = new TextBlock
         {
             FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
-            Text = $"{gameName} has closed, and you chose \"{choice.Label()}\" for when it does. Programs are asked to close normally first."
+            Text = why
         };
         message.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
 
@@ -93,10 +94,27 @@ public sealed class PowerCountdownWindow : Window
     {
         if (choice == AfterGame.ReturnToGameDeck) return;
 
-        var window = new PowerCountdownWindow(choice, gameName);
+        var window = new PowerCountdownWindow(choice,
+            $"{gameName} has closed, and you chose \"{choice.Label()}\" for when it does. Programs are asked to close normally first.");
         window.Show();
         window.Activate();
     }
+
+    /// <summary>
+    /// A paired phone asked for sleep or shutdown (Remote): the same countdown, so someone at the PC can still cancel it. A second
+    /// request while one is counting down is ignored.
+    /// </summary>
+    public static void StartFromRemote(AfterGame choice, string device)
+    {
+        if (choice == AfterGame.ReturnToGameDeck || _remote is { IsVisible: true }) return;
+
+        _remote = new PowerCountdownWindow(choice,
+            $"{device} asked for this from the GameDeck app. Programs are asked to close normally first; Cancel stops it.");
+        _remote.Show();
+        _remote.Activate();
+    }
+
+    private static PowerCountdownWindow? _remote;
 
     private void UpdateHeading() => _heading.Text = _choice.Countdown(_left);
 

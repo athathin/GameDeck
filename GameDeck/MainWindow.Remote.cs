@@ -22,8 +22,23 @@ public partial class MainWindow
         SessionsChanged = () =>
         {
             if (_view == "Stats") Refresh();   // (the phone's play shows up at once)
-        }
+        },
+        CloseGame = CloseFromRemote,
+        Power = PowerCountdownWindow.StartFromRemote
     };
+
+    /// <summary>
+    /// "Close game" on the phone: the running game is asked to close the normal way (it may ask to save), or with
+    /// <paramref name="force"/> its programs are ended ("Close anyway", after it didn't close). Started here, not waited for:
+    /// the phone sees it end in Now Playing. False when no game runs that GameDeck can close.
+    /// </summary>
+    private bool CloseFromRemote(bool force)
+    {
+        if (_tracker.RunningGame is not { TrackingFolder: { } folder }) return false;
+
+        _ = force ? RunningGame.ForceCloseAsync(folder) : RunningGame.CloseAsync(folder);
+        return true;
+    }
 
     /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>
     private void ApplyRemote() => RemoteServer.Apply(Dispatcher, RemoteHost);

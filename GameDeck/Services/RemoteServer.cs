@@ -37,6 +37,15 @@ public sealed class RemoteHost
     /// <summary>A game's playtime parts on this PC: GameDeck's own count and the launcher's (UserDataService.PlaytimeParts).</summary>
     public required Func<string, (long Own, long Launcher)> PlaytimeParts { get; init; }
 
+    /// <summary>
+    /// Asks the running game to close (<c>force</c>: ends its programs, after the user chose "Close anyway" on the phone). False
+    /// when no game runs that GameDeck can close.
+    /// </summary>
+    public required Func<bool, bool> CloseGame { get; init; }
+
+    /// <summary>Sleep or shutdown asked for by a device (its name): the PC's cancellable countdown.</summary>
+    public required Action<AfterGame, string> Power { get; init; }
+
     /// <summary>A phone sent sessions that weren't here yet (the Stats tab, when open, shows them).</summary>
     public Action? SessionsChanged { get; init; }
 }
@@ -396,6 +405,9 @@ public sealed class RemoteServer : IDisposable
                 : Error(400, "Send the week's Monday (yyyy-MM-dd)."),
             ("POST", "/api/sessions") => await ReceiveSessionsAsync(device, origin, request),
             ("GET", "/api/sessions") => await OnUi(() => Ok(SessionsAfter(origin, request.Query.GetValueOrDefault("after")))),
+            ("GET", "/api/wake") => Ok(new { targets = WakeTargets() }),
+            ("POST", "/api/now-playing/close") => await CloseGameAsync(device, request),
+            ("POST", "/api/power") => await PowerAsync(device, request),
             ("GET", "/api/pc-games") => await OnUi(() => Ok(OwnPcGames())),
             ("POST", "/api/pc-games") => await ReceivePcGamesAsync(device, origin, request),
             ("POST", "/api/unpair") => Unpair(device),
@@ -679,6 +691,79 @@ public sealed class RemoteServer : IDisposable
         RemoteDevices.Remove(device.Id);
         _dispatcher.InvokeAsync(() => PcGames.ForgetDevice(device.Id));   // (a linked PC's game list goes with it)
         return Ok(new { removed = true });
+    }
+
+    // ---------- waking the PC, closing the game, sleep and shutdown (the app only) ----------
+
+    /// <summary>
+    /// What the app needs to wake this PC (Wake-on-LAN): the network cards on the home network, each with its hardware address
+    /// and its network's broadcast address. The app keeps them, and sends the "wake up" packet there while the PC is off.
+    /// </summary>
+    public static List<object> WakeTargets()
+    {
+        var targets = new List<object>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up ||
+                    nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+
+                var mac = nic.GetPhysicalAddress().GetAddressBytes();
+                if (mac.Length != 6) continue;
+
+                foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+                {
+                    if (unicast.Address.AddressFamily != AddressFamily.InterNetwork || !RemoteProtocol.IsHomeNetwork(unicast.Address)) continue;
+                    targets.Add(new
+                    {
+                        mac = Convert.ToHexString(mac),
+                        broadcast = RemoteProtocol.Broadcast(unicast.Address, unicast.IPv4Mask)?.ToString(),
+                        wired = nic.NetworkInterfaceType != NetworkInterfaceType.Wireless80211   // (Wi-Fi rarely wakes a PC)
+                    });
+                }
+            }
+        }
+        catch (NetworkInformationException) { }
+
+        return targets;
+    }
+
+    private sealed record CloseBody(bool Force);
+
+    /// <summary>POST /api/now-playing/close: the running game is asked to close ("force": ended). Answers "closing" or "none".</summary>
+    private async Task<Response> CloseGameAsync(RemoteDevices.Device device, RemoteRequest request)
+    {
+        if (!device.Secure) return Error(403, "Only the GameDeck app can close games.");
+
+        var force = TryRead<CloseBody>(request)?.Force ?? false;
+        var started = await OnUi(() => _host.CloseGame(force));
+        return Ok(new { result = started ? "closing" : "none" });
+    }
+
+    private sealed record PowerBody(string? Action);
+
+    /// <summary>POST /api/power {"action": "sleep" | "shutdown"}: the PC counts down first, so someone at it can cancel.</summary>
+    private async Task<Response> PowerAsync(RemoteDevices.Device device, RemoteRequest request)
+    {
+        if (!device.Secure) return Error(403, "Only the GameDeck app can put the PC to sleep or turn it off.");
+
+        var choice = TryRead<PowerBody>(request)?.Action switch
+        {
+            "sleep" => AfterGame.Sleep,
+            "shutdown" => AfterGame.ShutDown,
+            _ => (AfterGame?)null
+        };
+        if (choice is not { } chosen) return Error(400, "Send \"sleep\" or \"shutdown\".");
+
+        await _dispatcher.InvokeAsync(() => _host.Power(chosen, device.Name));
+        return Ok(new { result = "counting-down", seconds = Views.PowerCountdownWindow.Seconds });
+    }
+
+    private static T? TryRead<T>(RemoteRequest request) where T : class
+    {
+        try { return request.Body.Length == 0 ? null : JsonSerializer.Deserialize<T>(request.Body, Json); }
+        catch (JsonException) { return null; }
     }
 
     // ---------- the game lists of linked PCs (PcGames) ----------

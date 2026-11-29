@@ -33,6 +33,19 @@ internal static class RemoteProtocol
     public const int MaxBodyBytes = 16 * 1024;
 
     /// <summary>
+    /// The broadcast address of an IPv4 network ("192.168.1.255" for 192.168.1.20 / 255.255.255.0): where a Wake-on-LAN packet
+    /// reaches every PC of that network. Null without a usable mask.
+    /// </summary>
+    public static IPAddress? Broadcast(IPAddress address, IPAddress? mask)
+    {
+        if (mask is null || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return null;
+        var a = address.GetAddressBytes();
+        var m = mask.GetAddressBytes();
+        if (m.Length != 4 || m.All(b => b == 0)) return null;
+        return new IPAddress([.. a.Select((b, i) => (byte)(b | ~m[i]))]);
+    }
+
+    /// <summary>
     /// True for addresses of the home network: this PC (loopback), the private ranges routers hand out (10.x, 172.16–31.x,
     /// 192.168.x), link-local, the 100.64/10 range of carrier and VPN networks like Tailscale, and IPv6's local ranges. Anything from
     /// the internet is refused before a single byte is read.
