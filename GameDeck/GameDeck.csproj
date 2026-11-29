@@ -42,6 +42,14 @@
 		<IntermediateOutputPath>obj\beta\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
 	</PropertyGroup>
 
+	<!-- A test copy of the Beta (-p:GameDeckBeta=true -p:GameDeckTwin=true): its own name, data folder, lock and port, to try
+	     what happens between two PCs on one PC (AppInfo.cs). Never shipped. -->
+	<PropertyGroup Condition="'$(GameDeckTwin)' == 'true'">
+		<DefineConstants>$(DefineConstants);TWIN</DefineConstants>
+		<AssemblyName>GameDeckBetaTwin</AssemblyName>
+		<IntermediateOutputPath>obj\twin\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<!-- keeps WinForms' type names (MessageBox, Application, ...) from clashing with WPF's -->
 		<Using Remove="System.Windows.Forms" />

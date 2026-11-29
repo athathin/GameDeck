@@ -74,11 +74,13 @@ public partial class SettingsView : UserControl
         {
             RemoteServer.StateChanged += ShowRemote;
             RemoteDevices.Changed += RemoteDevicesChanged;
+            LinkedPcs.Changed += LinkedPcsChanged;
         };
         Unloaded += (_, _) =>
         {
             RemoteServer.StateChanged -= ShowRemote;
             RemoteDevices.Changed -= RemoteDevicesChanged;
+            LinkedPcs.Changed -= LinkedPcsChanged;
         };
     }
 
@@ -137,6 +139,8 @@ public partial class SettingsView : UserControl
         RemoteCheckBox.IsChecked = SettingsService.RemoteEnabled;
         RemoteBrowserCheckBox.IsChecked = SettingsService.RemoteBrowserPage;
         ShowRemote();
+        ShowLinkedPcs();
+        ShowLinkedStatus(null);
 
         _updating = false;
     }
@@ -237,6 +241,77 @@ public partial class SettingsView : UserControl
                 }
             });
         }
+    }
+
+    // ---------- your other PCs (PC-to-PC sync of the play sessions) ----------
+
+    /// <summary>"Sync now", and the first sync right after a PC was linked: the main window does it (it has the sessions).</summary>
+    public event EventHandler? SyncRequested;
+
+    private void LinkedPcsChanged() => Dispatcher.BeginInvoke(new Action(ShowLinkedPcs));
+
+    /// <summary>The linked PCs, each with when it last synced (or why it couldn't) and Remove.</summary>
+    private void ShowLinkedPcs()
+    {
+        LinkedPcsList.Children.Clear();
+        var pcs = LinkedPcs.All;
+        LinkedPcsList.Visibility = pcs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SyncNowButton.Visibility = pcs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        foreach (var pc in pcs)
+        {
+            var remove = new Button { Content = "Remove", Style = (Style)FindResource("CardButton"), Margin = new Thickness(20, 0, 0, 0),
+                                      VerticalAlignment = VerticalAlignment.Center };
+            var chosen = pc;
+            remove.Click += async (_, _) => await LinkedPcs.RemoveAsync(chosen);   // (the list follows through LinkedPcs.Changed)
+            DockPanel.SetDock(remove, Dock.Right);
+
+            var state = new TextBlock
+            {
+                Text = pc.Problem ?? (pc.LastSyncUtc is { } last ? $"Synced {last.ToLocalTime():d MMM yyyy, HH:mm}" : "Not synced yet"),
+                Style = (Style)FindResource("SettingNote")
+            };
+            if (pc.Problem is not null)
+                state.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B));
+
+            LinkedPcsList.Children.Add(new DockPanel
+            {
+                Margin = new Thickness(0, LinkedPcsList.Children.Count == 0 ? 0 : 14, 0, 0),
+                Children = { remove, new StackPanel { Children = { new TextBlock { Text = pc.Name, Style = (Style)FindResource("SettingTitle") }, state } } }
+            });
+        }
+    }
+
+    private async void LinkPcButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TextPromptDialog("Link another PC",
+            "Paste the other PC's pairing link (on that PC: Settings › Remote › Pair the app… › Copy the pairing link).",
+            "", "Link", freeText: true, maxLength: 1000) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Value.Length == 0) return;
+
+        ShowLinkedStatus("Linking…");
+        var problem = await LinkedPcs.LinkAsync(dialog.Value);
+        if (problem is not null)
+        {
+            ShowLinkedStatus(problem);
+            return;
+        }
+
+        ShowLinkedStatus("Linked. Syncing…");
+        SyncRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SyncNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowLinkedStatus("Syncing…");
+        SyncRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The line under the buttons (the main window says how a sync went).</summary>
+    public void ShowLinkedStatus(string? text)
+    {
+        LinkedPcsStatus.Text = text ?? "";
+        LinkedPcsStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---------- the daily backup in a folder ----------

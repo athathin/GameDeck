@@ -20,7 +20,11 @@ internal sealed record RemoteRequest(string Method, string Path, IReadOnlyDictio
 internal static class RemoteProtocol
 {
     /// <summary>The port GameDeck answers on (TCP for the app, UDP for "where is GameDeck?"). The Beta has its own, so both can run.</summary>
+#if TWIN
+    public const int Port = 47822;   // (the test twin, next to the Beta)
+#else
     public const int Port = AppInfo.IsBeta ? 47821 : 47820;
+#endif
 
     /// <summary>What the app sends (by UDP broadcast) to find GameDeck on the network; GameDeck answers with its info.</summary>
     public const string DiscoverMessage = "GameDeck-Discover-1";
@@ -104,6 +108,42 @@ internal static class RemoteProtocol
         "&port=" + port +
         "&fp=" + fingerprint +
         "&s=" + secret;
+
+    /// <summary>The header a phone or a linked PC names its own install with (see SettingsService.InstallId).</summary>
+    public const string OriginHeader = "X-GameDeck-Origin";
+
+    /// <summary>
+    /// The install a request comes from (the <see cref="OriginHeader"/>), or <paramref name="fallback"/> (the pairing's id) when
+    /// it sends none or one that isn't an id: 4 to 64 letters, digits and dashes.
+    /// </summary>
+    public static string Origin(IReadOnlyDictionary<string, string> headers, string fallback) =>
+        headers.GetValueOrDefault(OriginHeader.ToLowerInvariant()) is { Length: >= 4 and <= 64 } id && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? id
+            : fallback;
+
+    /// <summary>A pairing link read back (by a PC linking to another one): null when it isn't one.</summary>
+    public sealed record Link(string Pc, IReadOnlyList<string> Hosts, int Port, string Fingerprint, string Secret);
+
+    public static Link? ParsePairingLink(string? text)
+    {
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text) || !text.StartsWith("gamedeck://pair?", StringComparison.OrdinalIgnoreCase)) return null;
+
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in text["gamedeck://pair?".Length..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = part.IndexOf('=');
+            if (eq > 0) values[part[..eq]] = Uri.UnescapeDataString(part[(eq + 1)..]);
+        }
+
+        var hosts = values.GetValueOrDefault("hosts", "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (values.GetValueOrDefault("v") != "1" || hosts.Length == 0 || !int.TryParse(values.GetValueOrDefault("port"), out var port) ||
+            port is < 1 or > 65535 || FromBase64Url(values.GetValueOrDefault("fp")) is not { Length: 32 } ||
+            FromBase64Url(values.GetValueOrDefault("s")) is null)
+            return null;
+
+        return new Link(values.GetValueOrDefault("pc", "PC"), hosts, port, values["fp"], values["s"]);
+    }
 
     public static string Base64Url(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 

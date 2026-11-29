@@ -171,6 +171,7 @@ public partial class MainWindow : Window
         StartDailyUpdateCheck(); // left running for days: a newer version is still found (installed at the next start)
         StartFolderBackups();    // a backup every day in the folder the user chose (Settings: off by default)
         ApplyRemote();           // the phone app on the home network (Settings › Remote: off by default)
+        StartPcSync();           // play sessions with the linked PCs (Settings › Remote › Your other PCs: none by default)
 
         // "you've been playing for 2 hours" (Settings: off by default)
         _breaks = new BreakReminder(() => _tracker.RunningGame is { } game && _tracker.RunningSinceUtc is { } since ? (game, since) : null);

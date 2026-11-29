@@ -358,6 +358,9 @@ public sealed class RemoteServer : IDisposable
         if (device is null || (device.Secure && !request.Secure) || !browserAllowed)
             return Error(401, "This device isn't paired with GameDeck on this PC.");
 
+        // the install asking (a phone's or a linked PC's own id): its own play sessions are never told back to it
+        var origin = RemoteProtocol.Origin(request.Headers, device.Id);
+
         if (path.StartsWith("/api/games/", StringComparison.Ordinal))
         {
             var parts = path["/api/games/".Length..].Split('/');
@@ -379,13 +382,14 @@ public sealed class RemoteServer : IDisposable
         {
             ("GET", "/api/library") => await OnUi(() => Ok(new { games = _host.Games().Select(Summary).ToList() })),
             ("GET", "/api/now-playing") => await OnUi(() => Ok(NowPlaying())),
-            ("GET", "/api/stats") => await OnUi(() => Ok(Stats(device.Id,
+            ("GET", "/api/stats") => await OnUi(() => Ok(Stats(origin,
                 int.TryParse(request.Query.GetValueOrDefault("days"), out var days) ? Math.Clamp(days, 1, 400) : 14))),
             ("GET", "/api/cover-lookup") => await CoverLookupAsync(request),
             ("GET", "/api/week") => DateOnly.TryParseExact(request.Query.GetValueOrDefault("monday"), "yyyy-MM-dd", out var monday)
-                ? await OnUi(() => Ok(Week(device.Id, monday)))
+                ? await OnUi(() => Ok(Week(origin, monday)))
                 : Error(400, "Send the week's Monday (yyyy-MM-dd)."),
-            ("POST", "/api/sessions") => await ReceiveSessionsAsync(device, request),
+            ("POST", "/api/sessions") => await ReceiveSessionsAsync(device, origin, request),
+            ("GET", "/api/sessions") => await OnUi(() => Ok(SessionsAfter(origin, request.Query.GetValueOrDefault("after")))),
             ("POST", "/api/unpair") => Unpair(device),
             _ => Error(404, "Not found.")
         };
@@ -504,16 +508,41 @@ public sealed class RemoteServer : IDisposable
         };
     }
 
-    /// <summary>One session as a phone sends it: its game (the app's package), the game's name, when it started and how long.</summary>
-    private sealed record SyncedSession(string? Game, string? Name, DateTime StartUtc, long Seconds);
+    /// <summary>
+    /// One session as it travels: its game (a phone's app package, or a PC's launch link), the game's name, when it started and
+    /// how long; and the install it was played on and that device's name. A phone leaves those two out (it sends only its own).
+    /// </summary>
+    internal sealed record SyncedSession(string? Game, string? Name, DateTime StartUtc, long Seconds, string? Origin = null, string? Device = null);
 
     private sealed record SessionsBody(List<SyncedSession>? Sessions);
 
     /// <summary>
-    /// A paired phone sending the sessions it played (POST /api/sessions, a few dozen at a time): kept with this PC's, so the
-    /// Stats tab and the weekly recap count them too. Sessions already here are skipped, so sending again is harmless.
+    /// GET /api/sessions?after=…: for a linked PC, every session that got into this log after its last fetch (this PC's own and
+    /// the other devices'), leaving out its own. <c>next</c> is what to ask with next time.
     /// </summary>
-    private async Task<Response> ReceiveSessionsAsync(RemoteDevices.Device device, RemoteRequest request)
+    private object SessionsAfter(string origin, string? after)
+    {
+        DateTime? since = long.TryParse(after, out var ticks) && ticks > 0 && ticks <= DateTime.MaxValue.Ticks
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : null;   // (the first fetch: everything)
+
+        var list = _host.Sessions.AddedAfter(since, exceptDevice: origin);
+        var self = SettingsService.InstallId;
+        return new
+        {
+            sessions = list.Select(s => new SyncedSession(SessionLog.GameOf(s), s.Name, s.StartUtc, s.Seconds,
+                s.Device ?? self, s.DeviceName ?? Environment.MachineName)),
+            next = list.Count == 0 ? since?.Ticks ?? 0 : list.Max(s => s.AddedUtc ?? DateTime.MinValue).Ticks,
+            pc = self   // (this PC's own install: the linked PC doesn't send its sessions back)
+        };
+    }
+
+    /// <summary>
+    /// A paired phone or a linked PC sending sessions (POST /api/sessions, a few dozen at a time): kept with this PC's, so the
+    /// Stats tab and the weekly recap count them too. A phone sends the ones it played; a linked PC also those it got from its
+    /// own phones (each with the install it was played on). Sessions already here, and this PC's own coming back, are skipped.
+    /// </summary>
+    private async Task<Response> ReceiveSessionsAsync(RemoteDevices.Device device, string origin, RemoteRequest request)
     {
         SessionsBody? body;
         try
@@ -536,19 +565,32 @@ public sealed class RemoteServer : IDisposable
                 Key = SessionLog.DeviceKey(s.Game!),
                 Name = string.IsNullOrWhiteSpace(s.Name) ? s.Game! : s.Name.Trim()[..Math.Min(s.Name.Trim().Length, 120)],
                 StartUtc = s.StartUtc.ToUniversalTime(),
-                Seconds = s.Seconds
+                Seconds = s.Seconds,
+                // played where it says (a linked PC passing on its phones' play), otherwise on the device sending it
+                Device = ValidOrigin(s.Origin) ?? origin,
+                DeviceName = ValidOrigin(s.Origin) is null || string.IsNullOrWhiteSpace(s.Device)
+                    ? device.Name
+                    : RemoteProtocol.CleanDeviceName(s.Device)
             })
             .ToList();
 
         var added = await OnUi(() =>
         {
-            var count = _host.Sessions.MergeFrom(device.Id, device.Name, valid);
+            if (origin != device.Id)
+                _host.Sessions.Retag(device.Id, origin);   // (sessions it sent before it named its install)
+
+            var count = _host.Sessions.MergeFrom(valid, SettingsService.InstallId);
             if (count > 0)
                 _host.SessionsChanged?.Invoke();
             return count;
         });
         return Ok(new { received = valid.Count, added });
     }
+
+    private static string? ValidOrigin(string? id) =>
+        RemoteProtocol.Origin(new Dictionary<string, string> { [RemoteProtocol.OriginHeader.ToLowerInvariant()] = id ?? "" }, "") is { Length: > 0 } valid
+            ? valid
+            : null;
 
     private async Task<Response> CoverAsync(string id)
     {

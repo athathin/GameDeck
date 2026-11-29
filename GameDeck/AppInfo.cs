@@ -7,7 +7,15 @@
 /// </summary>
 public static class AppInfo
 {
-#if BETA
+#if TWIN
+    // a second Beta for testing what happens between two PCs (PC-to-PC sync) on one PC: its own name, data, lock and port.
+    // Built only on purpose (-p:GameDeckTwin=true), never shipped.
+    public const bool IsBeta = true;
+    public const string DisplayName = "GameDeck Beta Twin";
+    public const string DataFolderName = "GameDeck Beta Twin";
+    public const string InstanceSuffix = "-BetaTwin";
+    public const string IconUri = "pack://application:,,,/Assets/beta-icon.ico";
+#elif BETA
     public const bool IsBeta = true;
     public const string DisplayName = "GameDeck Beta";
     public const string DataFolderName = "GameDeck Beta";   // %AppData%\GameDeck Beta

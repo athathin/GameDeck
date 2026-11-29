@@ -444,6 +444,25 @@
                         <Border x:Name="RemoteDevicesCard" Style="{StaticResource SettingCard}">
                             <StackPanel x:Name="RemoteDevicesList"/>
                         </Border>
+
+                        <!-- PC-to-PC sync of the play sessions (LinkedPcs): this PC links to the other one with its pairing link -->
+                        <TextBlock Text="Your other PCs" Style="{StaticResource SettingHeading}"/>
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock Text="Sync your play between your PCs" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Style="{StaticResource SettingNote}"
+                                           Text="Link another PC that runs GameDeck, and the Stats on both show the play on both (and on the phones paired with either). They sync over your home network every few minutes and after each game; nothing goes over the internet."/>
+                                <TextBlock Style="{StaticResource SettingNote}" Margin="0,8,0,0"
+                                           Text="On the other PC: Settings › Remote, turn it on, click Pair the app… then &quot;Copy the pairing link&quot;. Send that link to this PC and paste it here (it works for 5 minutes)."/>
+                                <StackPanel x:Name="LinkedPcsList" Margin="0,12,0,0"/>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="Link another PC…" Style="{StaticResource CardButton}" Margin="0,0,8,0" Click="LinkPcButton_Click"/>
+                                    <Button x:Name="SyncNowButton" Content="Sync now" Style="{StaticResource CardButton}" Click="SyncNowButton_Click"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="LinkedPcsStatus" Foreground="{DynamicResource Accent}" FontSize="13" TextWrapping="Wrap"
+                                           Margin="0,10,0,0" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- ======================= System ======================= -->

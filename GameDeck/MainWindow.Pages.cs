@@ -544,6 +544,7 @@ public partial class MainWindow
         view.CheckUpdatesRequested += SettingsPanel_CheckUpdatesRequested;
         view.ImportRequested += SettingsPanel_ImportRequested;
         view.LauncherToggled += SettingsPanel_LauncherToggled;
+        view.SyncRequested += SettingsPanel_SyncRequested;
 
         window.Closed += (_, _) =>
         {

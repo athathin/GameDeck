@@ -103,6 +103,8 @@ public static class SettingsService
 
         public List<string> HiddenLaunchers { get; set; } = [];
 
+        public string? InstallId { get; set; }
+
         /// <summary>Null until the launcher choice existed (then filled with the launchers of the library already there).</summary>
         public List<string>? AskedLaunchers { get; set; }
 
@@ -521,6 +523,22 @@ public static class SettingsService
                 Current.AskedLaunchers.Add(source);
         }
         Save();
+    }
+
+    /// <summary>
+    /// This install of GameDeck, for syncing play sessions: every session played here carries it to the other PCs and phones,
+    /// so none of them counts it twice or sends it back. Made once (random, nothing about the PC or the user), then kept.
+    /// </summary>
+    public static string InstallId
+    {
+        get
+        {
+            if (Current.InstallId is { Length: > 0 } id) return id;
+
+            Current.InstallId = "pc-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+            Save();
+            return Current.InstallId;
+        }
     }
 
     public static uint QuickLaunchModifiers => Current.QuickLaunchModifiers;

@@ -41,13 +41,20 @@ public class SessionLog
         public DateTime StartUtc { get; set; }
         public long Seconds { get; set; }
 
-        /// <summary>Null for a session played on this PC; otherwise the paired device it came from (RemoteDevices' id).</summary>
+        /// <summary>
+        /// Null for a session played on this PC; otherwise the install it was played on (another PC's or a phone's own id, see
+        /// SettingsService.InstallId), whichever way it came here.
+        /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string? Device { get; set; }
 
-        /// <summary>The device's name ("Pixel 8 Pro") when it came from one.</summary>
+        /// <summary>The name of the device it was played on ("Pixel 8 Pro", "LIVING-ROOM-PC") when it wasn't this PC.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string? DeviceName { get; set; }
+
+        /// <summary>When the session got into this log (played here, or arrived from another device): what is new for a sync.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? AddedUtc { get; set; }
     }
 
     private List<Session> _sessions = [];
@@ -58,43 +65,79 @@ public class SessionLog
     /// <summary>Total seconds played on this PC that are recorded here (compared with the library's totals to tell old, undated playtime apart).</summary>
     public long LoggedSeconds => _sessions.Where(s => s.Device is null).Sum(s => s.Seconds);
 
-    // ---------- the sessions of the paired phones (synced through Remote) ----------
+    // ---------- the sessions of the other devices: paired phones and linked PCs (synced through Remote) ----------
 
-    /// <summary>The key a phone's game gets here: never the same as a PC game's launch link.</summary>
+    /// <summary>The key another device's game gets here: never the same as one of this PC's own launch links.</summary>
     internal static string DeviceKey(string game) => "device:" + game;
 
-    /// <summary>
-    /// Adds the sessions a paired device played (its own games), skipping those already here: the same game starting at the same
-    /// second is the same session, also when the device was paired again (it then gets the new pairing's id). Returns how many were new.
-    /// </summary>
-    public int MergeFrom(string deviceId, string deviceName, IEnumerable<Session> incoming)
-    {
-        static (string, long) Id(Session s) => (s.Key.ToUpperInvariant(), s.StartUtc.Ticks / TimeSpan.TicksPerSecond);
+    /// <summary>The game as another device names it: the key without "device:" (one of this PC's own: its launch link).</summary>
+    internal static string GameOf(Session s) => s.Key.StartsWith("device:", StringComparison.Ordinal) ? s.Key["device:".Length..] : s.Key;
 
-        var known = _sessions.Where(s => s.Device is not null).ToDictionary(Id);
+    /// <summary>
+    /// Adds sessions played on other devices (each with its <see cref="Session.Device"/> and name set), skipping those already
+    /// here: the same game starting at the same second is the same session, whichever way it came (straight from a phone, or
+    /// through a linked PC). Sessions of <paramref name="selfId"/> (this PC's own, come back) are never added. Returns how many were new.
+    /// </summary>
+    public int MergeFrom(IEnumerable<Session> incoming, string selfId)
+    {
+        var known = _sessions.Where(s => s.Device is not null).ToDictionary(Identity);
         var added = 0;
+        var now = DateTime.UtcNow;
 
         foreach (var session in incoming)
         {
+            if (session.Device is null || session.Device == selfId) continue;
+
             session.StartUtc = DateTime.SpecifyKind(session.StartUtc, DateTimeKind.Utc);
-            if (known.TryGetValue(Id(session), out var same))
+            if (known.TryGetValue(Identity(session), out var same))
             {
-                same.Device = deviceId;   // (paired again: the session now belongs to the new pairing)
-                same.DeviceName = deviceName;
+                // (the same session again: it keeps its place in the sync order, the device's newest name and id win)
+                same.Device = session.Device;
+                same.DeviceName = session.DeviceName ?? same.DeviceName;
                 continue;
             }
 
-            session.Device = deviceId;
-            session.DeviceName = deviceName;
+            session.AddedUtc = now.AddTicks(added);   // (each its own moment: a sync cut short goes on from the right one)
             _sessions.Add(session);
-            known[Id(session)] = session;
+            known[Identity(session)] = session;
             added++;
         }
 
-        _perDay = null;
-        Save();
+        if (added > 0)
+        {
+            _perDay = null;
+            Save();
+        }
         return added;
     }
+
+    private static (string, long) Identity(Session s) => (s.Key.ToUpperInvariant(), s.StartUtc.Ticks / TimeSpan.TicksPerSecond);
+
+    /// <summary>
+    /// A phone that synced before devices had their own id: its sessions, saved under its pairing's id, now carry its own id
+    /// (so they're left out of what it is told, like the ones it sends from now on).
+    /// </summary>
+    public void Retag(string oldDevice, string newDevice)
+    {
+        var changed = false;
+        foreach (var session in _sessions.Where(s => s.Device == oldDevice))
+        {
+            session.Device = newDevice;
+            changed = true;
+        }
+
+        if (changed) Save();
+    }
+
+    /// <summary>
+    /// The sessions that got into this log after <paramref name="afterUtc"/> (played here or arrived from another device), oldest
+    /// first, leaving out those of <paramref name="exceptDevice"/>: what a linked PC hasn't got yet. Sessions from before this
+    /// was recorded count as the oldest.
+    /// </summary>
+    public List<Session> AddedAfter(DateTime? afterUtc, string? exceptDevice = null) =>
+        _sessions.Where(s => (afterUtc is null || (s.AddedUtc ?? DateTime.MinValue) > afterUtc) && (exceptDevice is null || s.Device != exceptDevice))
+            .OrderBy(s => s.AddedUtc ?? DateTime.MinValue).ThenBy(s => s.StartUtc)
+            .ToList();
 
     /// <summary>
     /// The same log without one device's sessions: what that device is told, as it adds its own sessions itself (nothing counted
@@ -111,7 +154,7 @@ public class SessionLog
         _sessions.Where(s => s.Device is not null)
             .GroupBy(s => (Key: s.Key.ToUpperInvariant(), s.Device))
             .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name,
-                          Device: g.OrderByDescending(s => s.StartUtc).First().DeviceName ?? "a phone",
+                          Device: g.OrderByDescending(s => s.StartUtc).First().DeviceName ?? "another device",
                           Seconds: g.Sum(s => s.Seconds)))
             .OrderByDescending(g => g.Seconds)
             .ToList();
@@ -121,6 +164,10 @@ public class SessionLog
         // (a damaged file is set aside and the newest daily backup is used instead of starting empty)
         _sessions = AutoBackupService.LoadJson<List<Session>>(FilePath) ?? [];
 
+        // sessions from before syncing existed: they got into the log when they ended
+        foreach (var session in _sessions.Where(s => s.AddedUtc is null))
+            session.AddedUtc = DateTime.SpecifyKind(session.StartUtc, DateTimeKind.Utc).AddSeconds(session.Seconds);
+
         _perDay = null;
     }
 
@@ -129,7 +176,7 @@ public class SessionLog
         var seconds = (long)length.TotalSeconds;
         if (seconds <= 0) return;
 
-        _sessions.Add(new Session { Key = game.LaunchTarget, Name = game.Name, StartUtc = startUtc, Seconds = seconds });
+        _sessions.Add(new Session { Key = game.LaunchTarget, Name = game.Name, StartUtc = startUtc, Seconds = seconds, AddedUtc = DateTime.UtcNow });
         _perDay = null;
         Save();
     }
