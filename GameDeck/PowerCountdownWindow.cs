@@ -15,6 +15,9 @@ public sealed class PowerCountdownWindow : Window
 {
     public const int Seconds = 60;
 
+    /// <summary>The countdown a phone asked for (one at a time: see <see cref="StartFromRemote"/>).</summary>
+    private static PowerCountdownWindow? _remote;
+
     private readonly AfterGame _choice;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly TextBlock _heading;
@@ -113,8 +116,6 @@ public sealed class PowerCountdownWindow : Window
         _remote.Show();
         _remote.Activate();
     }
-
-    private static PowerCountdownWindow? _remote;
 
     private void UpdateHeading() => _heading.Text = _choice.Countdown(_left);
 

@@ -3,6 +3,16 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.8.0 (30 Nov 2026)
+
+New, for the [GameDeck app for Android](https://github.com/athathin/GameDeck-Android) 0.4.0:
+- **Turn the PC on from the phone** (Wake-on-LAN): the app learns where to wake the PC while it is on. The PC's network
+  card must allow "Wake on Magic Packet", and GameDeck must start with Windows.
+- **Close the running game** from the phone: asked the normal way first (it may want to save), or "Close anyway".
+- **Sleep or turn off the PC** from the phone, after a 60-second countdown on the PC that anyone there can cancel.
+
+Only the app can do these, not the browser page.
+
 ## 1.7.0 (29 Nov 2026)
 
 New:

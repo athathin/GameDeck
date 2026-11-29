@@ -699,7 +699,7 @@ public sealed class RemoteServer : IDisposable
     /// What the app needs to wake this PC (Wake-on-LAN): the network cards on the home network, each with its hardware address
     /// and its network's broadcast address. The app keeps them, and sends the "wake up" packet there while the PC is off.
     /// </summary>
-    public static List<object> WakeTargets()
+    private static List<object> WakeTargets()
     {
         var targets = new List<object>();
         try
