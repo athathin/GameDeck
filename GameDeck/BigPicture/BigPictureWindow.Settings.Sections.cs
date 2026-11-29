@@ -103,7 +103,7 @@ public partial class BigPictureWindow
         foreach (var (source, games) in launchers)
         {
             var chosen = source;
-            rows.Add(Toggle(Launchers.DisplayName(chosen), games == 1 ? "1 game. Off: its games aren't shown" : $"{games} games. Off: its games aren't shown",
+            rows.Add(Toggle(Launchers.SettingName(chosen), games == 1 ? "1 game. Off: its games aren't shown" : $"{games} games. Off: its games aren't shown",
                 () => !SettingsService.HiddenLaunchers.Contains(chosen), on => _actions.SetLauncherShown(chosen, on)));
         }
 

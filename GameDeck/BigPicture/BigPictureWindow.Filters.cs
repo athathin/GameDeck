@@ -22,7 +22,8 @@ public partial class BigPictureWindow
     {
         var rows = new List<FilterRow> { new("Clear all filters", Activate: ClearFilters) };
 
-        var launchers = _library.Select(g => g.Source).Append(ManualSource).Distinct()   // "Other" is always offered
+        var offerOther = !SettingsService.HiddenLaunchers.Contains(ManualSource);   // "Other" is offered unless turned off in Settings
+        var launchers = _library.Select(g => g.Source).Concat(offerOther ? [ManualSource] : []).Distinct()
             .OrderBy(Launchers.Order).ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (launchers.Count > 0)
         {

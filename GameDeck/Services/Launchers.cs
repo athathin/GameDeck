@@ -38,6 +38,9 @@ public static class Launchers
         _ => source
     };
 
+    /// <summary>The name in Settings › Library › Launchers: the launcher's, or "Games you added" for the games added by hand.</summary>
+    public static string SettingName(string source) => source == ManualSource ? "Games you added" : DisplayName(source);
+
     /// <summary>A short tag for a game's badge when the launcher's icon isn't available ("Steam", "EA", "B.net"...).</summary>
     public static string ShortName(string source) => source switch
     {

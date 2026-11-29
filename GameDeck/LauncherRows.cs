@@ -11,6 +11,22 @@ public static class LauncherRows
     /// <summary>The launcher's icon at <paramref name="size"/>, or (not installed: no icon) its short name in a rounded tag.</summary>
     public static FrameworkElement Icon(string source, double size)
     {
+        // the games added by hand: no launcher, a plus in a rounded square
+        if (source == Launchers.ManualSource)
+        {
+            var plus = new Border
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(size / 4), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size * 0.5,
+                    Foreground = ThemeService.TextPrimary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            plus.SetResourceReference(Border.BackgroundProperty, "HoverBg");
+            return plus;
+        }
+
         if (Launchers.Icon(source) is { } icon)
         {
             var image = new Image { Source = icon, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
@@ -41,7 +57,7 @@ public static class LauncherRows
     public static CheckBox Switch(string source, int games, bool isOn, Action<bool> changed)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = Launchers.DisplayName(source), Style = (Style)Application.Current.FindResource("SettingTitle") });
+        text.Children.Add(new TextBlock { Text = Launchers.SettingName(source), Style = (Style)Application.Current.FindResource("SettingTitle") });
         text.Children.Add(new TextBlock
         {
             Text = games == 1 ? "1 game" : $"{games} games",
@@ -59,7 +75,7 @@ public static class LauncherRows
             Style = (Style)Application.Current.FindResource("SettingSwitch"),
             Tag = source
         };
-        AutomationName(box, Launchers.DisplayName(source));
+        AutomationName(box, Launchers.SettingName(source));
 
         // attached after IsChecked was set, so the start value doesn't count as a change
         box.Checked += (_, _) => changed(true);

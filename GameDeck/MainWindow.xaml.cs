@@ -138,7 +138,7 @@ public partial class MainWindow : Window
         // First run (nothing saved yet): scan automatically
         Loaded += async (_, _) =>
         {
-            if (_library.Games.Count == 0)
+            if (_library.IsEmpty)
                 await ScanAsync();
         };
 

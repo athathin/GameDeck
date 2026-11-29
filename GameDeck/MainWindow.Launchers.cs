@@ -46,22 +46,20 @@ public partial class MainWindow
         foreach (var source in dialog.Hidden)
             SettingsService.SetLauncherShown(source, false);
 
-        if (_library.ApplyHiddenLaunchers())
-            LibraryChanged();
+        _library.ApplyHiddenLaunchers();
+        LibraryChanged();
         ShowLaunchersInSettings();
     }
 
     /// <summary>A launcher turned on or off (Settings › Library › Launchers, here or in Big Picture): the library follows at once.</summary>
-    private async Task SetLauncherShownAsync(string source, bool shown)
+    private void SetLauncherShown(string source, bool shown)
     {
         SettingsService.SetLauncherShown(source, shown);
-        SettingsService.AddAskedLaunchers([source]);   // (chosen in Settings: no need to ask about it any more)
+        if (source != Launchers.ManualSource)
+            SettingsService.AddAskedLaunchers([source]);   // (chosen in Settings: no need to ask about it any more)
 
-        if (_library.ApplyHiddenLaunchers())
-            LibraryChanged();
-        else
-            await ScanAsync();   // (no scan in this run yet: it finds the launcher's games)
-
+        _library.ApplyHiddenLaunchers();
+        LibraryChanged();
         ShowLaunchersInSettings();
     }
 
@@ -69,7 +67,7 @@ public partial class MainWindow
     private void ShowLaunchersInSettings() =>
         SettingsPanel?.ShowLaunchers(_library.FoundLaunchers(), _library.HasScanned);
 
-    private async void SettingsPanel_LauncherToggled(string source, bool shown) => await SetLauncherShownAsync(source, shown);
+    private void SettingsPanel_LauncherToggled(string source, bool shown) => SetLauncherShown(source, shown);
 
     // ---------- the launchers bar: opens the launchers installed on this PC ----------
 

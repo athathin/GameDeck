@@ -36,7 +36,9 @@ public partial class MainWindow
         }
 
         // a launcher / category that no longer has any games (after a scan) stops being a filter
-        _sourceFilters.RemoveWhere(source => source != ManualSource && !_library.Games.Any(g => g.Source == source));
+        _sourceFilters.RemoveWhere(source => source == ManualSource
+            ? SettingsService.HiddenLaunchers.Contains(ManualSource)   // ("Other" stays offered unless turned off in Settings)
+            : !_library.Games.Any(g => g.Source == source));
         _categoryFilters.RemoveWhere(category => !_library.Games.Any(g => HasTag(g, category)));
         _genreFilters.RemoveWhere(genre => !_library.Games.Any(g => g.Genres.Contains(genre, StringComparer.CurrentCultureIgnoreCase)));
         UpdateFilterButtons();
@@ -538,7 +540,8 @@ public partial class MainWindow
 
             case FilterSection.Launcher:
                 // pick any number: games from any ticked launcher are shown ("Other", the games added by hand, is always offered, last)
-                foreach (var source in _library.Games.Select(g => g.Source).Append(ManualSource).Distinct()
+                var offerOther = !SettingsService.HiddenLaunchers.Contains(ManualSource);   // (unless they're turned off in Settings)
+                foreach (var source in _library.Games.Select(g => g.Source).Concat(offerOther ? [ManualSource] : []).Distinct()
                              .OrderBy(Launchers.Order).ThenBy(s => s, StringComparer.CurrentCultureIgnoreCase))
                 {
                     var chosen = source;

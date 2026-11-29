@@ -222,7 +222,7 @@ public partial class MainWindow
     private async Task ScanQuietlyAsync(bool spaced = false)
     {
         if (spaced && DateTime.UtcNow - _lastQuietScanUtc < TimeSpan.FromMinutes(1)) return;
-        if (_library.Games.Count == 0 || !await _scanLock.WaitAsync(0)) return;   // (first run, or a scan is running)
+        if (_library.IsEmpty || !await _scanLock.WaitAsync(0)) return;   // (first run, or a scan is running)
 
         _lastQuietScanUtc = DateTime.UtcNow;
         bool changed;
@@ -647,7 +647,7 @@ public partial class MainWindow
                                .ToHashSet(StringComparer.OrdinalIgnoreCase)),
         PlaytimeSourcesChanged: () => _ = LoadLauncherPlaytimeAsync(),
         GetLaunchers: _library.FoundLaunchers,
-        SetLauncherShown: (source, shown) => _ = SetLauncherShownAsync(source, shown));
+        SetLauncherShown: SetLauncherShown);
 
     // ---------- clicking on the grid ----------
 

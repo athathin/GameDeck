@@ -31,7 +31,7 @@ public static class BackupService
     {
         Version = CurrentVersion,
         UserData = userData.Snapshot(),
-        ManualGames = library.Games.Where(g => g.Source == "Manual").ToList()
+        ManualGames = library.ManualGames   // (also while the games added by hand are turned off)
     }, JsonOptions);
 
     /// <summary>The folder the daily backups go in, inside the one the user chose ("GameDeck backups").</summary>
