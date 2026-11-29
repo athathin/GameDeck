@@ -21,6 +21,9 @@ public static class RemoteDevices
         public string TokenHash { get; set; } = "";
         public DateTime PairedUtc { get; set; }
         public DateTime? LastSeenUtc { get; set; }
+
+        /// <summary>Paired through the app (QR code, encrypted connection): never let in over plain HTTP. False for a browser.</summary>
+        public bool Secure { get; set; }
     }
 
     private static readonly string FilePath = Path.Combine(
@@ -38,12 +41,13 @@ public static class RemoteDevices
     {
         lock (Gate)
             return Devices().OrderByDescending(d => d.PairedUtc)
-                            .Select(d => new Device { Id = d.Id, Name = d.Name, PairedUtc = d.PairedUtc, LastSeenUtc = d.LastSeenUtc })
+                            .Select(d => new Device { Id = d.Id, Name = d.Name, PairedUtc = d.PairedUtc, LastSeenUtc = d.LastSeenUtc,
+                                                      Secure = d.Secure })
                             .ToList();
     }
 
     /// <summary>Adds a device and returns its secret (given to it once, never shown again). The oldest goes when the list is full.</summary>
-    public static string Add(string name)
+    public static string Add(string name, bool secure)
     {
         var token = RemoteProtocol.NewToken();
 
@@ -58,7 +62,8 @@ public static class RemoteDevices
                 Id = Guid.NewGuid().ToString("N")[..12],
                 Name = name,
                 TokenHash = RemoteProtocol.HashToken(token),
-                PairedUtc = DateTime.UtcNow
+                PairedUtc = DateTime.UtcNow,
+                Secure = secure
             });
             Save();
         }

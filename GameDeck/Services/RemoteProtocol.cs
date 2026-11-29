@@ -6,9 +6,12 @@ using System.Text;
 
 namespace GameDeck.Services;
 
-/// <summary>One HTTP request read by <see cref="RemoteServer"/>: what was asked for, its headers and its body.</summary>
+/// <summary>
+/// One HTTP request read by <see cref="RemoteServer"/>: what was asked for, its headers and its body, and whether it came over
+/// the encrypted connection (the app) or plain HTTP (a browser).
+/// </summary>
 internal sealed record RemoteRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query,
-                                     IReadOnlyDictionary<string, string> Headers, byte[] Body);
+                                     IReadOnlyDictionary<string, string> Headers, byte[] Body, bool Secure = false);
 
 /// <summary>
 /// The pure parts of Remote (the GameDeck app on a phone talking to this PC): which addresses count as the home network, the
@@ -89,6 +92,38 @@ internal static class RemoteProtocol
     public static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
     public static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    /// <summary>
+    /// What the pairing QR code holds: gamedeck://pair?v=1&amp;pc=…&amp;hosts=192.168.1.20,10.0.0.5&amp;port=47820&amp;fp=…&amp;s=…
+    /// (the app opens it; a phone's camera app can too). fp = the certificate's SHA-256 fingerprint, s = the one-time secret.
+    /// </summary>
+    public static string PairingLink(string pc, IEnumerable<string> hosts, int port, string fingerprint, string secret) =>
+        "gamedeck://pair?v=1" +
+        "&pc=" + Uri.EscapeDataString(pc) +
+        "&hosts=" + Uri.EscapeDataString(string.Join(",", hosts)) +
+        "&port=" + port +
+        "&fp=" + fingerprint +
+        "&s=" + secret;
+
+    public static string Base64Url(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>The bytes of a base64url text, or null when it isn't one.</summary>
+    public static byte[]? FromBase64Url(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length > 200) return null;
+
+        var padded = text.Replace('-', '+').Replace('_', '/');
+        padded += new string('=', (4 - padded.Length % 4) % 4);
+
+        try
+        {
+            return Convert.FromBase64String(padded);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The code the device shows while pairing: exactly six digits.</summary>
     public static bool IsPairCode(string? code) => code is { Length: 6 } && code.All(char.IsAsciiDigit);

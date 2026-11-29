@@ -401,6 +401,28 @@
                         </CheckBox>
 
                         <!-- only shown while Remote is on -->
+                        <StackPanel x:Name="RemoteOnPanel">
+                        <Border Style="{StaticResource SettingCard}">
+                            <DockPanel>
+                                <Button x:Name="RemotePairButton" DockPanel.Dock="Right" Content="Pair the app…" Style="{StaticResource CardButton}"
+                                        Margin="20,0,0,0" VerticalAlignment="Center" Click="RemotePairButton_Click"/>
+                                <StackPanel>
+                                    <TextBlock Text="Pair the GameDeck app" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Style="{StaticResource SettingNote}"
+                                               Text="Shows a QR code for the app to scan. The app's connection is encrypted, and it only ever talks to this PC."/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <CheckBox x:Name="RemoteBrowserCheckBox" Style="{StaticResource SettingSwitch}"
+                                  Checked="RemoteBrowserCheckBox_Changed" Unchecked="RemoteBrowserCheckBox_Changed">
+                            <StackPanel>
+                                <TextBlock Text="Also allow the browser page (not encrypted)" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Style="{StaticResource SettingNote}"
+                                           Text="A phone's browser can use GameDeck at the address below. Its connection isn't encrypted: someone on your network could see what it shows. Turning this off also locks out the devices paired from a browser."/>
+                            </StackPanel>
+                        </CheckBox>
+
                         <Border x:Name="RemoteAddressPanel" Style="{StaticResource SettingCard}">
                             <StackPanel>
                                 <TextBlock Text="This PC's address" Style="{StaticResource SettingTitle}"/>
@@ -410,6 +432,7 @@
                                 <TextBlock x:Name="RemoteStatusText" Style="{StaticResource SettingNote}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
+                        </StackPanel>
 
                         <TextBlock x:Name="RemoteDevicesHeading" Text="Allowed devices" Style="{StaticResource SettingHeading}"/>
                         <Border x:Name="RemoteDevicesCard" Style="{StaticResource SettingCard}">

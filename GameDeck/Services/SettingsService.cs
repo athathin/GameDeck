@@ -99,6 +99,8 @@ public static class SettingsService
 
         public bool RemoteEnabled { get; set; }
 
+        public bool RemoteBrowserPage { get; set; } = true;
+
         // Ctrl + Alt + G: modifier bits as in GlobalHotkey, and a Windows virtual-key code (0x47 = G)
         public uint QuickLaunchModifiers { get; set; } = GlobalHotkey.Control | GlobalHotkey.Alt;
         public uint QuickLaunchKey { get; set; } = 0x47;
@@ -467,6 +469,20 @@ public static class SettingsService
         set
         {
             Current.RemoteEnabled = value;
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// Remote also answers a phone's browser (the page at http://this-pc:47820). Plain HTTP, not encrypted: the app's connection
+    /// is. On by default while the app is new; turning it off also locks out the devices paired through the browser.
+    /// </summary>
+    public static bool RemoteBrowserPage
+    {
+        get => Current.RemoteBrowserPage;
+        set
+        {
+            Current.RemoteBrowserPage = value;
             Save();
         }
     }

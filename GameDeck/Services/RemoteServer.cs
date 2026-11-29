@@ -1,7 +1,10 @@
 ﻿using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Threading;
@@ -32,6 +35,11 @@ public sealed class RemoteHost
 /// the user allowed on this PC (pairing), and only reads: the one thing a device can do is press Play.
 /// A tiny HTTP server of its own (TcpListener): Windows' HttpListener would need administrator rights to listen on the network.
 /// Also answers "where is GameDeck?" broadcasts (UDP, same port) so the app finds the PC without anyone typing an address.
+/// <para>
+/// One port, two kinds of connection: the app's are encrypted (TLS with <see cref="RemoteCertificate"/>, which the app pins
+/// after scanning the pairing QR code); a browser's are plain HTTP, only while "the browser page" is allowed in Settings.
+/// A device paired through the app is never let in over plain HTTP, so its key never crosses the network unencrypted.
+/// </para>
 /// </summary>
 public sealed class RemoteServer : IDisposable
 {
@@ -64,6 +72,18 @@ public sealed class RemoteServer : IDisposable
 
     private int _pairing;              // 1 while a pairing question is on screen (only one at a time)
     private long _pairingBlockedUntil; // after a refusal, new requests wait a little (Environment.TickCount64)
+
+    // the QR code on screen (Settings › Remote › Pair the app): its one-time secret, until when it works, and wrong tries
+    private readonly object _qrGate = new();
+    private byte[]? _qrSecret;
+    private DateTime _qrUntilUtc;
+    private int _qrFailures;
+
+    /// <summary>How long a pairing QR code works.</summary>
+    public static readonly TimeSpan QrLifetime = TimeSpan.FromMinutes(5);
+
+    /// <summary>The app paired through the QR code on screen (the device's name). Raised on the UI thread.</summary>
+    public event Action<string>? QrPaired;
 
     private RemoteServer(Dispatcher dispatcher, RemoteHost host)
     {
@@ -127,9 +147,12 @@ public sealed class RemoteServer : IDisposable
     }
 
     /// <summary>This PC's addresses on the home network ("http://192.168.1.20:47820"), the network with a router first.</summary>
-    public static List<string> Addresses()
+    public static List<string> Addresses() => HomeAddresses().Select(a => $"http://{a}:{RemoteProtocol.Port}").ToList();
+
+    /// <summary>This PC's IPv4 addresses on the home network ("192.168.1.20"), the network with a router first.</summary>
+    public static List<string> HomeAddresses()
     {
-        var found = new List<(string Url, bool HasGateway)>();
+        var found = new List<(string Address, bool HasGateway)>();
 
         try
         {
@@ -148,13 +171,13 @@ public sealed class RemoteServer : IDisposable
                     if (address.AddressFamily != AddressFamily.InterNetwork || !RemoteProtocol.IsHomeNetwork(address)) continue;
                     if (address.GetAddressBytes() is [169, 254, ..]) continue;   // (no network yet: Windows' stand-in address)
 
-                    found.Add(($"http://{address}:{RemoteProtocol.Port}", hasGateway));
+                    found.Add((address.ToString(), hasGateway));
                 }
             }
         }
         catch (NetworkInformationException) { }
 
-        return found.OrderByDescending(f => f.HasGateway).Select(f => f.Url).Distinct().ToList();
+        return found.OrderByDescending(f => f.HasGateway).Select(f => f.Address).Distinct().ToList();
     }
 
     // ---------- connections ----------
@@ -189,18 +212,37 @@ public sealed class RemoteServer : IDisposable
             if (client.Client.RemoteEndPoint is not IPEndPoint remote || !RemoteProtocol.IsHomeNetwork(remote.Address)) return;
             if (!await _slots.WaitAsync(0)) return;
 
+            SslStream? tls = null;
             try
             {
                 client.NoDelay = true;
-                var stream = client.GetStream();
+                Stream stream = client.GetStream();
 
                 RemoteRequest? request;
                 using (var reading = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token))
                 {
                     reading.CancelAfter(TimeSpan.FromSeconds(10));
+
+                    // the app starts with a TLS handshake (first byte 0x16); a browser's plain request starts with a letter
+                    var first = new byte[1];
+                    if (await client.Client.ReceiveAsync(first, SocketFlags.Peek, reading.Token) == 0) return;
+
+                    if (first[0] == 0x16)
+                    {
+                        tls = new SslStream(stream, leaveInnerStreamOpen: true);
+                        await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                        {
+                            ServerCertificate = RemoteCertificate.Get(),
+                            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                            ClientCertificateRequired = false
+                        }, reading.Token);
+                        stream = tls;
+                    }
+
                     request = await RemoteProtocol.ReadRequestAsync(stream, reading.Token);
                 }
                 if (request is null) return;
+                request = request with { Secure = tls is not null };
 
                 Response response;
                 try
@@ -219,18 +261,22 @@ public sealed class RemoteServer : IDisposable
 
                 // say "that's all" and wait for the device to hang up: closing at once, with anything of its own still unread,
                 // resets the connection, and a phone can lose the answer it was reading
+                if (tls is not null)
+                    await tls.ShutdownAsync();   // (TLS's own "that's all", before the connection's)
                 client.Client.Shutdown(SocketShutdown.Send);
                 using var closing = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 closing.CancelAfter(TimeSpan.FromSeconds(3));
                 var drain = new byte[512];
                 while (await stream.ReadAsync(drain, closing.Token) > 0) { }
             }
-            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException
+                                           or AuthenticationException)
             {
-                // the device went away mid-way: nothing to do
+                // the device went away mid-way, or its TLS handshake failed: nothing to do
             }
             finally
             {
+                tls?.Dispose();
                 _slots.Release();
             }
         }
@@ -285,19 +331,25 @@ public sealed class RemoteServer : IDisposable
         var path = request.Path.TrimEnd('/');
         var method = request.Method == "HEAD" ? "GET" : request.Method;
 
+        // plain HTTP (a browser) only while the browser page is allowed in Settings
+        var browserAllowed = request.Secure || SettingsService.RemoteBrowserPage;
+
         switch (method, path)
         {
             case ("GET", "" or "/index.html"):
-                return new Response(200, "text/html; charset=utf-8", Page.Value);
+                return browserAllowed ? new Response(200, "text/html; charset=utf-8", Page.Value) : BrowserPageOff;
             case ("GET", "/api/info"):
                 return Ok(Info());
             case ("POST", "/api/pair"):
-                return await PairAsync(request);
+                return browserAllowed ? await PairAsync(request) : Error(403, "The browser page is turned off in GameDeck on the PC.");
+            case ("POST", "/api/pair-qr"):
+                return request.Secure ? PairWithQr(request) : Error(403, "Pairing with the QR code needs the encrypted connection.");
         }
 
-        // everything else is only for the devices the user allowed
+        // everything else is only for the devices the user allowed; one paired through the app only over the encrypted
+        // connection (its key must never cross the network in the clear), a browser only while the browser page is allowed
         var device = RemoteDevices.Find(RemoteProtocol.BearerToken(request.Headers));
-        if (device is null)
+        if (device is null || (device.Secure && !request.Secure) || !browserAllowed)
             return Error(401, "This device isn't paired with GameDeck on this PC.");
 
         if (path.StartsWith("/api/games/", StringComparison.Ordinal))
@@ -336,8 +388,14 @@ public sealed class RemoteServer : IDisposable
         beta = AppInfo.IsBeta,
         version = UpdateService.CurrentVersionText,
         pc = Environment.MachineName,
-        port = RemoteProtocol.Port
+        port = RemoteProtocol.Port,
+        tls = true
     };
+
+    private static readonly Response BrowserPageOff = new(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>GameDeck</title>" +
+        "<body style=\"background:#121218;color:#f2f2f7;font:16px system-ui;padding:24px\"><h2>GameDeck Remote</h2>" +
+        "<p>The browser page is turned off. Use the GameDeck app, or allow the browser page in GameDeck on the PC (Settings › Remote).</p>"));
 
     private Game? FindGame(string id) =>
         _host.Games().FirstOrDefault(g => RemoteProtocol.GameId(g.LaunchTarget) == id);
@@ -502,13 +560,78 @@ public sealed class RemoteServer : IDisposable
                 return Error(403, "Not allowed on the PC.");
             }
 
-            var token = RemoteDevices.Add(name);
+            var token = RemoteDevices.Add(name, secure: false);
             return Ok(new { token, pc = Environment.MachineName });
         }
         finally
         {
             Interlocked.Exchange(ref _pairing, 0);
         }
+    }
+
+    // ---------- pairing with the QR code (the app) ----------
+
+    /// <summary>
+    /// A new QR code for the app (Settings › Remote › Pair the app): the link it holds, with this PC's addresses, the port, the
+    /// certificate's fingerprint (the app pins it) and a one-time secret. Works once, for <see cref="QrLifetime"/>; a new code
+    /// replaces the old one.
+    /// </summary>
+    public string StartQrPairing()
+    {
+        var secret = RandomNumberGenerator.GetBytes(16);
+        lock (_qrGate)
+        {
+            _qrSecret = secret;
+            _qrUntilUtc = DateTime.UtcNow + QrLifetime;
+            _qrFailures = 0;
+        }
+
+        return RemoteProtocol.PairingLink(Environment.MachineName, HomeAddresses(), RemoteProtocol.Port,
+                                          RemoteCertificate.Fingerprint(), RemoteProtocol.Base64Url(secret));
+    }
+
+    /// <summary>The QR code was closed: its secret stops working.</summary>
+    public void StopQrPairing()
+    {
+        lock (_qrGate)
+            _qrSecret = null;
+    }
+
+    private sealed record QrBody(string? Device, string? Secret);
+
+    private Response PairWithQr(RemoteRequest request)
+    {
+        QrBody? body;
+        try
+        {
+            body = JsonSerializer.Deserialize<QrBody>(request.Body, Json);
+        }
+        catch (JsonException)
+        {
+            body = null;
+        }
+
+        var given = RemoteProtocol.FromBase64Url(body?.Secret);
+        if (given is null) return Error(400, "Scan the QR code shown on the PC.");
+
+        lock (_qrGate)
+        {
+            if (_qrSecret is null || DateTime.UtcNow > _qrUntilUtc)
+                return Error(403, "That QR code has expired. Show a new one on the PC (Settings › Remote).");
+
+            if (!CryptographicOperations.FixedTimeEquals(_qrSecret, given))
+            {
+                if (++_qrFailures >= 5) _qrSecret = null;   // somebody is guessing: the code stops working
+                return Error(403, "That isn't the QR code shown on the PC.");
+            }
+
+            _qrSecret = null;   // used: it works once
+        }
+
+        var name = RemoteProtocol.CleanDeviceName(body!.Device);
+        var token = RemoteDevices.Add(name, secure: true);
+        _dispatcher.BeginInvoke(() => QrPaired?.Invoke(name));
+        return Ok(new { token, pc = Environment.MachineName });
     }
 
     // ---------- "where is GameDeck?" ----------

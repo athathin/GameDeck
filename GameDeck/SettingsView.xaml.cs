@@ -101,6 +101,7 @@ public partial class SettingsView : UserControl
         ShowScreenshotFolder();
         ShowBackupFolder();
         RemoteCheckBox.IsChecked = SettingsService.RemoteEnabled;
+        RemoteBrowserCheckBox.IsChecked = SettingsService.RemoteBrowserPage;
         ShowRemote();
 
         _updating = false;
@@ -118,11 +119,26 @@ public partial class SettingsView : UserControl
 
     private void RemoteDevicesChanged() => Dispatcher.BeginInvoke(new Action(ShowRemote));
 
+    private void RemoteBrowserCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updating) return;
+
+        SettingsService.RemoteBrowserPage = RemoteBrowserCheckBox.IsChecked == true;   // (checked at every request)
+    }
+
+    private void RemotePairButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RemoteServer.Running is not { } server) return;
+
+        new RemoteQrWindow(server) { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
+
     /// <summary>The address to use, whether it works, and the allowed devices (each with Remove).</summary>
     private void ShowRemote()
     {
         var on = SettingsService.RemoteEnabled;
-        RemoteAddressPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        RemoteOnPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        RemotePairButton.IsEnabled = RemoteServer.Running is not null;
 
         if (on)
         {
@@ -141,7 +157,7 @@ public partial class SettingsView : UserControl
             else
             {
                 RemoteAddressText.Text = string.Join("\n", addresses);
-                RemoteStatusText.Text = "The GameDeck app finds this PC on its own. To try it now, open the address in your phone's browser. " +
+                RemoteStatusText.Text = "The GameDeck app gets it from the QR code. With the browser page allowed, a phone's browser can open it too. " +
                                         "The first time, Windows may ask whether GameDeck may use the network: allow it on private networks.";
             }
         }
@@ -154,8 +170,7 @@ public partial class SettingsView : UserControl
             RemoteDevicesList.Children.Add(new TextBlock
             {
                 Style = (Style)FindResource("SettingNote"), Margin = new Thickness(0),
-                Text = on ? "None yet. When a device asks to connect, GameDeck shows its code here on the PC for you to allow."
-                          : "None yet."
+                Text = on ? "None yet. Pair the app with the QR code above." : "None yet."
             });
             return;
         }
@@ -181,7 +196,7 @@ public partial class SettingsView : UserControl
                         Children =
                         {
                             new TextBlock { Text = device.Name, Style = (Style)FindResource("SettingTitle") },
-                            new TextBlock { Text = $"Allowed {device.PairedUtc.ToLocalTime():d MMM yyyy}{seen}",
+                            new TextBlock { Text = $"{(device.Secure ? "App, encrypted" : "Browser")} · allowed {device.PairedUtc.ToLocalTime():d MMM yyyy}{seen}",
                                             Style = (Style)FindResource("SettingNote") }
                         }
                     }
