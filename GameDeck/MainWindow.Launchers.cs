@@ -93,5 +93,31 @@ public partial class MainWindow
         }
 
         LauncherBarPanel.Visibility = LauncherBar.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Dispatcher.BeginInvoke(SpreadLauncherBar, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void FilterBar_SizeChanged(object sender, SizeChangedEventArgs e) => SpreadLauncherBar();
+
+    /// <summary>
+    /// Spreads the launcher buttons so the top row starts where the row below it (tile size, search, filters) starts:
+    /// both rows end at the right edge, so they line up on both sides. With too many launchers they keep a small gap and
+    /// the row is simply wider. The Stats tab hides the row below: the buttons stay where they were.
+    /// </summary>
+    private void SpreadLauncherBar()
+    {
+        var buttons = LauncherBar.Children.OfType<FrameworkElement>().ToList();
+        if (buttons.Count == 0 || !FilterBar.IsVisible || FilterBar.ActualWidth <= 0) return;
+
+        const double minGap = 6;
+        double launchersWidth = LauncherBar.ActualWidth;
+        double others = TopButtons.ActualWidth - launchersWidth;        // the line, Big Picture and Settings
+        double room = FilterBar.ActualWidth - others;                   // what the launchers may fill
+        double buttonsWidth = buttons.Sum(b => b.Width);
+
+        double gap = buttons.Count > 1 ? (room - buttonsWidth) / (buttons.Count - 1) : minGap;
+        if (gap < minGap) gap = minGap;
+
+        for (int i = 0; i < buttons.Count; i++)
+            buttons[i].Margin = new Thickness(i == 0 && buttons.Count > 1 ? 0 : gap, 0, 0, 0);
     }
 }
