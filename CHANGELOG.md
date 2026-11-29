@@ -3,6 +3,21 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.7.0 (29 Nov 2026)
+
+New:
+- **Remote** (Settings › Remote, off until you turn it on): pair the new
+  [GameDeck app for Android](https://github.com/athathin/GameDeck-Android) with a QR code, then browse your library, start
+  games on the PC from your phone and see your stats. Encrypted, home network only.
+- **Link your PCs**: each PC's Stats show the play on all of them, the hours Steam and GOG counted too, and a game on two
+  PCs counts once.
+- **Launchers**: choose whose games are shown, a launcher icon on each tile, and a bar that opens your launchers.
+- A roomier filter panel.
+
+Changed and fixed:
+- Your phone's play counts in the PC's Stats, and the PC's in the phone's.
+- Big Picture's launcher icons look like the desktop's.
+
 ## 1.6.0 (28 Nov 2026)
 
 New:

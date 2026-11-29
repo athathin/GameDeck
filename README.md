@@ -10,6 +10,8 @@ games you add yourself), with a desktop mode and a full-screen, controller-frien
 **One library**
 - Finds the games of every launcher above by itself, with their cover art, and notices games you install or uninstall. Add
   any other game by picking its program. DLC and soundtracks that Steam installs separately are kept apart from the games.
+- Choose which launchers' games are shown (Settings › Library › Launchers). Each tile wears its launcher's icon, and a bar of
+  your installed launchers opens any of them with a click.
 - Favorites, categories, a status (Playing, Completed, Up next, Dropped), a five-star rating and notes for each game. Pick
   several games (Ctrl / Shift + click) to change them all at once.
 - Search, and filter by launcher, category, status, genre, rating, or smart filters: Never played, Played under 1 hour,
@@ -43,6 +45,13 @@ games you add yourself), with a desktop mode and a full-screen, controller-frien
 - Can be what GameDeck opens in, like a console, even straight from Windows' start-up.
 - The controller's battery, Wi-Fi, Bluetooth and sound output at the top, a low-battery warning, and a screen saver against
   burn-in on OLED TVs.
+
+**Your phone and your other PCs** (Settings › Remote, off until you turn it on)
+- The [GameDeck app for Android](https://github.com/athathin/GameDeck-Android): pair it by scanning a QR code, then browse
+  your PC's library, start a game on the PC from the couch, and see your stats, with your phone's own games next to them.
+  The connection is encrypted and only works on your home network.
+- **Link your PCs**: the Stats on each of them show the play on all of them (and on the phones paired with any of them).
+- A simple page for a phone's browser, if you allow it.
 
 **Also**
 - Dark and light themes (or follow Windows), seven accent colors, three sizes for Big Picture.
@@ -96,7 +105,9 @@ GameDeck has no account, no ads and no tracking. It only contacts:
 - **IGDB (Twitch)**, only if you enter your own Twitch app keys in Settings: the names of your games are sent there to fill
   in what the stores don't have.
 
-Your library, playtime, screenshots and settings never leave your PC.
+Your library, playtime, screenshots and settings never leave your PC, except to your own devices when you turn on
+**Remote**: then the phones you pair and the PCs you link get your library and play sessions over your home network (never
+the internet), encrypted for the app and linked PCs. Nothing is sent to anyone else.
 
 ## Bugs and suggestions
 
