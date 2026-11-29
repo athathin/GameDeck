@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -191,7 +191,7 @@ public static class LinkedPcs
         using var http = Client(pc.Fingerprint, Unprotect(pc.ProtectedToken));
 
         // 1. fetch what it has that this PC hasn't (its own play, and its phones' and other PCs')
-        var answer = await CallAsync<FetchAnswer>(pc, http, h => http.GetAsync($"https://{h}:{pc.Port}/api/sessions?after={pc.FetchedUpTo}"));
+        var answer = await CallAsync<FetchAnswer>(pc, h => http.GetAsync($"https://{h}:{pc.Port}/api/sessions?after={pc.FetchedUpTo}"));
         pc.Id ??= answer.Pc;
 
         var arrived = log.MergeFrom(answer.Sessions.Select(s => new SessionLog.Session
@@ -210,7 +210,7 @@ public static class LinkedPcs
         var toSend = log.AddedAfter(pc.SentUpToUtc, exceptDevice: pc.Id);
         foreach (var batch in Batches(toSend, self))
         {
-            await CallAsync<SendAnswer>(pc, http, h => http.PostAsync($"https://{h}:{pc.Port}/api/sessions",
+            await CallAsync<SendAnswer>(pc, h => http.PostAsync($"https://{h}:{pc.Port}/api/sessions",
                 Json(new { sessions = batch.Select(b => b.Wire) })));
             pc.SentUpToUtc = batch[^1].Session.AddedUtc;
             Save();
@@ -220,7 +220,7 @@ public static class LinkedPcs
         // with an older GameDeck doesn't know them yet: the sessions still synced
         try
         {
-            var theirs = await CallAsync<PcGamesAnswer>(pc, http, h => http.GetAsync($"https://{h}:{pc.Port}/api/pc-games"));
+            var theirs = await CallAsync<PcGamesAnswer>(pc, h => http.GetAsync($"https://{h}:{pc.Port}/api/pc-games"));
             if (theirs.Pc is { Length: > 0 } theirId && theirId != self)
                 PcGames.Store(theirId, pc.Name, theirs.Games ?? []);
 
@@ -228,7 +228,7 @@ public static class LinkedPcs
             for (var i = 0; i < parts.Count; i++)
             {
                 var body = JsonSerializer.Serialize(new { part = i, parts = parts.Count, name = Environment.MachineName, games = parts[i] }, PcGames.Wire);
-                await CallAsync<SendAnswer>(pc, http, h => http.PostAsync($"https://{h}:{pc.Port}/api/pc-games",
+                await CallAsync<SendAnswer>(pc, h => http.PostAsync($"https://{h}:{pc.Port}/api/pc-games",
                     new StringContent(body, Encoding.UTF8, "application/json")));
             }
         }
@@ -281,7 +281,7 @@ public static class LinkedPcs
     /// One request, to the address that worked last, then its other addresses, then wherever "where is GameDeck?" finds it
     /// (a PC's address can change). The address that answered is tried first next time.
     /// </summary>
-    private static async Task<T> CallAsync<T>(LinkedPc pc, HttpClient http, Func<string, Task<HttpResponseMessage>> send)
+    private static async Task<T> CallAsync<T>(LinkedPc pc, Func<string, Task<HttpResponseMessage>> send)
     {
         var hosts = pc.Hosts.ToList();
         Exception? last = null;
@@ -291,12 +291,23 @@ public static class LinkedPcs
             string? host;
             if (attempt < hosts.Count)
                 host = hosts[attempt];
-            else if ((host = await DiscoverAsync(pc.Name, pc.Port)) is null)
+            else if ((host = await DiscoverAsync(pc)) is null)
                 break;
 
+            HttpResponseMessage response;
             try
             {
-                using var response = await send(Host(host));
+                response = await send(Host(host));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                last = ex;   // not there: the next address
+                continue;
+            }
+
+            using (response)
+            {
+                // (it answered: an error is its answer, not a reason to look for it elsewhere)
                 if (response.StatusCode == HttpStatusCode.Unauthorized) throw new UnauthorizedAccessException();
                 response.EnsureSuccessStatusCode();
                 var result = await response.Content.ReadFromJsonAsync<T>(WireJson) ?? throw new JsonException("empty answer");
@@ -308,31 +319,38 @@ public static class LinkedPcs
                 }
                 return result;
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-            {
-                last = ex;
-            }
         }
 
         throw last as HttpRequestException ?? new HttpRequestException("unreachable", last);
     }
 
-    /// <summary>"Where is GameDeck?" on the home network: the address of the GameDeck called <paramref name="pcName"/>, or null.</summary>
-    private static async Task<string?> DiscoverAsync(string pcName, int port)
+    /// <summary>
+    /// "Where is GameDeck?" on the home network: the address of the linked PC, or null. It is known by its certificate's
+    /// fingerprint (two PCs can have the same name); a GameDeck too old to say it is known by its name, never this PC itself.
+    /// </summary>
+    private static async Task<string?> DiscoverAsync(LinkedPc pc)
     {
         try
         {
             using var udp = new UdpClient { EnableBroadcast = true };
             var message = Encoding.ASCII.GetBytes(RemoteProtocol.DiscoverMessage);
-            await udp.SendAsync(message, message.Length, new IPEndPoint(IPAddress.Broadcast, port));
+            await udp.SendAsync(message, message.Length, new IPEndPoint(IPAddress.Broadcast, pc.Port));
+
+            var own = RemoteServer.HomeAddresses().ToHashSet();
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1.5));
             while (true)
             {
                 var received = await udp.ReceiveAsync(timeout.Token);
+                var address = received.RemoteEndPoint.Address.ToString();
                 using var info = JsonDocument.Parse(received.Buffer);
-                if (info.RootElement.TryGetProperty("pc", out var name) && string.Equals(name.GetString(), pcName, StringComparison.OrdinalIgnoreCase))
-                    return received.RemoteEndPoint.Address.ToString();
+                var root = info.RootElement;
+
+                var found = root.TryGetProperty("fingerprint", out var fingerprint) && fingerprint.ValueKind == JsonValueKind.String
+                    ? fingerprint.GetString() == pc.Fingerprint
+                    : !own.Contains(address) && root.TryGetProperty("pc", out var name) &&
+                      string.Equals(name.GetString(), pc.Name, StringComparison.OrdinalIgnoreCase);
+                if (found) return address;
             }
         }
         catch

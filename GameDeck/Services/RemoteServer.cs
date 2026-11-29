@@ -413,8 +413,16 @@ public sealed class RemoteServer : IDisposable
         version = UpdateService.CurrentVersionText,
         pc = Environment.MachineName,
         port = RemoteProtocol.Port,
-        tls = true
+        tls = true,
+        // (public, as in the pairing link: a linked PC finds this one by it, even when two PCs have the same name)
+        fingerprint = OwnFingerprint()
     };
+
+    private static string? OwnFingerprint()
+    {
+        try { return RemoteCertificate.Fingerprint(); }
+        catch { return null; }
+    }
 
     private static readonly Response BrowserPageOff = new(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(
         "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>GameDeck</title>" +
