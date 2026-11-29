@@ -36,16 +36,85 @@ public class SessionLog
 
     public class Session
     {
-        public string Key { get; set; } = "";        // the game's LaunchTarget, like in userdata.json
+        public string Key { get; set; } = "";        // the game's LaunchTarget, like in userdata.json ("device:<app>" for a phone's)
         public string Name { get; set; } = "";       // the name at the time, so a removed game still reads well
         public DateTime StartUtc { get; set; }
         public long Seconds { get; set; }
+
+        /// <summary>Null for a session played on this PC; otherwise the paired device it came from (RemoteDevices' id).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Device { get; set; }
+
+        /// <summary>The device's name ("Pixel 8 Pro") when it came from one.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? DeviceName { get; set; }
     }
 
     private List<Session> _sessions = [];
 
-    /// <summary>Total seconds that are recorded here (compared with the running totals to tell old, undated playtime apart).</summary>
-    public long LoggedSeconds => _sessions.Sum(s => s.Seconds);
+    /// <summary>False for a view made by <see cref="Without"/>: it never saves.</summary>
+    private bool _saves = true;
+
+    /// <summary>Total seconds played on this PC that are recorded here (compared with the library's totals to tell old, undated playtime apart).</summary>
+    public long LoggedSeconds => _sessions.Where(s => s.Device is null).Sum(s => s.Seconds);
+
+    // ---------- the sessions of the paired phones (synced through Remote) ----------
+
+    /// <summary>The key a phone's game gets here: never the same as a PC game's launch link.</summary>
+    internal static string DeviceKey(string game) => "device:" + game;
+
+    /// <summary>
+    /// Adds the sessions a paired device played (its own games), skipping those already here: the same game starting at the same
+    /// second is the same session, also when the device was paired again (it then gets the new pairing's id). Returns how many were new.
+    /// </summary>
+    public int MergeFrom(string deviceId, string deviceName, IEnumerable<Session> incoming)
+    {
+        static (string, long) Id(Session s) => (s.Key.ToUpperInvariant(), s.StartUtc.Ticks / TimeSpan.TicksPerSecond);
+
+        var known = _sessions.Where(s => s.Device is not null).ToDictionary(Id);
+        var added = 0;
+
+        foreach (var session in incoming)
+        {
+            session.StartUtc = DateTime.SpecifyKind(session.StartUtc, DateTimeKind.Utc);
+            if (known.TryGetValue(Id(session), out var same))
+            {
+                same.Device = deviceId;   // (paired again: the session now belongs to the new pairing)
+                same.DeviceName = deviceName;
+                continue;
+            }
+
+            session.Device = deviceId;
+            session.DeviceName = deviceName;
+            _sessions.Add(session);
+            known[Id(session)] = session;
+            added++;
+        }
+
+        _perDay = null;
+        Save();
+        return added;
+    }
+
+    /// <summary>
+    /// The same log without one device's sessions: what that device is told, as it adds its own sessions itself (nothing counted
+    /// twice). It is only for reading: it never saves.
+    /// </summary>
+    public SessionLog Without(string deviceId) => new()
+    {
+        _sessions = _sessions.Where(s => s.Device != deviceId).ToList(),
+        _saves = false
+    };
+
+    /// <summary>The games played on the paired devices, with their time (from their sessions), most played first.</summary>
+    public List<(string Name, string Device, long Seconds)> DeviceGames() =>
+        _sessions.Where(s => s.Device is not null)
+            .GroupBy(s => (Key: s.Key.ToUpperInvariant(), s.Device))
+            .Select(g => (Name: g.OrderByDescending(s => s.StartUtc).First().Name,
+                          Device: g.OrderByDescending(s => s.StartUtc).First().DeviceName ?? "a phone",
+                          Seconds: g.Sum(s => s.Seconds)))
+            .OrderByDescending(g => g.Seconds)
+            .ToList();
 
     public void Load()
     {
@@ -212,12 +281,12 @@ public class SessionLog
 
         if (week.Count > 0)
         {
-            var top = week.GroupBy(s => s.Key).Select(g => (Name: g.First().Name, Seconds: g.Sum(s => s.Seconds)))
+            var top = week.GroupBy(s => s.Key).Select(g => (Name: Label(g.First()), Seconds: g.Sum(s => s.Seconds)))
                 .OrderByDescending(g => g.Seconds).First();
             lines.Add($"Most played: {top.Name} ({Game.FormatPlaytime(top.Seconds)})");
 
             var longest = week.OrderByDescending(s => s.Seconds).First();
-            lines.Add($"Longest session: {Game.FormatPlaytime(longest.Seconds)} ({longest.Name})");
+            lines.Add($"Longest session: {Game.FormatPlaytime(longest.Seconds)} ({Label(longest)})");
         }
 
         var busiest = Enumerable.Range(0, 7).Select(d => (Day: monday.AddDays(d), Seconds: perDay.GetValueOrDefault(monday.AddDays(d))))
@@ -420,11 +489,15 @@ public class SessionLog
         return query
             .OrderByDescending(s => s.StartUtc)
             .Take(count)
-            .Select(s => new SessionRow(s.Name, FormatWhen(s.StartUtc.ToLocalTime()), Game.FormatPlaytime(s.Seconds)))
+            .Select(s => new SessionRow(s.DeviceName is null ? s.Name : $"{s.Name} ({s.DeviceName})",   // a phone's session says so
+                                        FormatWhen(s.StartUtc.ToLocalTime()), Game.FormatPlaytime(s.Seconds)))
             .ToList();
     }
 
     // ---------- helpers ----------
+
+    /// <summary>The game's name, with the phone it was played on when it wasn't this PC ("Balatro (Pixel 8 Pro)").</summary>
+    private static string Label(Session s) => s.DeviceName is null ? s.Name : $"{s.Name} ({s.DeviceName})";
 
     internal static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
@@ -459,6 +532,8 @@ public class SessionLog
 
     private void Save()
     {
+        if (!_saves) return;   // (a read-only view, see Without)
+
         try
         {
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(_sessions, JsonOptions));

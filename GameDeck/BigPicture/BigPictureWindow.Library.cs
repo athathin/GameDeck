@@ -236,8 +236,13 @@ public partial class BigPictureWindow
     private void BuildStats(bool refreshLaunchers = false)
     {
         var visible = _library.Where(g => !g.IsHidden).ToList();   // (hidden games stay out of the stats, as before)
-        var played = visible.Where(g => g.PlaytimeSeconds > 0).OrderByDescending(g => g.PlaytimeSeconds).ToList();
-        var total = played.Sum(g => g.PlaytimeSeconds);
+        // this PC's games, and those played on the paired phones (named with their phone), like the desktop Stats tab
+        var played = visible.Where(g => g.PlaytimeSeconds > 0)
+            .Select(g => (Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
+            .Concat(_sessions.DeviceGames().Select(p => (Name: $"{p.Name} ({p.Device})", p.Seconds)))
+            .OrderByDescending(g => g.Seconds)
+            .ToList();
+        var total = played.Sum(g => g.Seconds);
 
         StatTotal.Text = total <= 0 ? "0 min" : Game.FormatPlaytime(total);
         StatPlayed.Text = played.Count.ToString();
@@ -276,10 +281,10 @@ public partial class BigPictureWindow
         TopList.Children.Clear();
         NoPlaytimeText.Visibility = played.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var most = played.FirstOrDefault()?.PlaytimeSeconds ?? 1;
+        var most = Math.Max(1, played.FirstOrDefault().Seconds);
         foreach (var game in played.Take(10))   // (10, like the desktop Stats tab)
         {
-            var fraction = Math.Clamp((double)game.PlaytimeSeconds / most, 0.02, 1);
+            var fraction = Math.Clamp((double)game.Seconds / most, 0.02, 1);
 
             var bar = new Grid { Height = 12 };
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(fraction, GridUnitType.Star) });
@@ -293,7 +298,7 @@ public partial class BigPictureWindow
 
             row.Children.Add(new TextBlock
             {
-                Text = game.DisplayName, Foreground = ThemeService.TextPrimary, FontSize = 18,
+                Text = game.Name, Foreground = ThemeService.TextPrimary, FontSize = 18,
                 TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 16, 0)
             });
@@ -303,7 +308,7 @@ public partial class BigPictureWindow
 
             var time = new TextBlock
             {
-                Text = Game.FormatPlaytime(game.PlaytimeSeconds), Foreground = TextGrey,
+                Text = Game.FormatPlaytime(game.Seconds), Foreground = TextGrey,
                 FontSize = 16, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(time, 2);

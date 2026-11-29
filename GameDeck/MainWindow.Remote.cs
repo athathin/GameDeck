@@ -16,7 +16,11 @@ public partial class MainWindow
         Launch = LaunchFromRemoteAsync,
         AskToPair = (device, code) => new RemotePairWindow(device, code).AskAsync(),
         Sessions = _sessions,
-        HiddenKeys = () => _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase)
+        HiddenKeys = () => _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase),
+        SessionsChanged = () =>
+        {
+            if (_view == "Stats") Refresh();   // (the phone's play shows up at once)
+        }
     };
 
     /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>

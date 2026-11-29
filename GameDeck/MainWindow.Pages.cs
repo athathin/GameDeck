@@ -22,18 +22,24 @@ public partial class MainWindow
             .OrderByDescending(g => g.PlaytimeSeconds)
             .ToList();
 
+        // the games played on the paired phones (their sessions came through Remote) count too, named with their phone
+        var phones = _sessions.DeviceGames();
+
         var total = played.Sum(g => g.PlaytimeSeconds);
-        StatTotal.Text = total <= 0 ? "0 min" : Game.FormatPlaytime(total);
-        StatPlayed.Text = played.Count.ToString();
+        var everywhere = total + phones.Sum(p => p.Seconds);
+        StatTotal.Text = everywhere <= 0 ? "0 min" : Game.FormatPlaytime(everywhere);
+        StatPlayed.Text = (played.Count + phones.Count).ToString();
         StatLibrary.Text = _library.Games.Count(g => !g.IsAddOn).ToString();
 
-        var most = played.FirstOrDefault()?.PlaytimeSeconds ?? 1;
-        TopGamesList.ItemsSource = played
+        var top = played.Select(g => (Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
+            .Concat(phones.Select(p => (Name: $"{p.Name} ({p.Device})", p.Seconds)))
+            .OrderByDescending(g => g.Seconds)
             .Take(10)
-            .Select(g => new TopGame(g.DisplayName, Game.FormatPlaytime(g.PlaytimeSeconds), (double)g.PlaytimeSeconds / most))
             .ToList();
+        var most = Math.Max(1, top.FirstOrDefault().Seconds);
+        TopGamesList.ItemsSource = top.Select(g => new TopGame(g.Name, Game.FormatPlaytime(g.Seconds), (double)g.Seconds / most)).ToList();
 
-        NoStatsText.Visibility = played.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoStatsText.Visibility = top.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // over time: needs the dated sessions, so it only covers play since GameDeck started recording them
         StatWeek.Text = FormatHours(_sessions.SecondsThisWeek());

@@ -30,6 +30,9 @@ public sealed class RemoteHost
 
     /// <summary>The launch targets of the hidden games (their sessions stay out of what a phone sees).</summary>
     public required Func<IReadOnlySet<string>> HiddenKeys { get; init; }
+
+    /// <summary>A phone sent sessions that weren't here yet (the Stats tab, when open, shows them).</summary>
+    public Action? SessionsChanged { get; init; }
 }
 
 /// <summary>
@@ -376,12 +379,13 @@ public sealed class RemoteServer : IDisposable
         {
             ("GET", "/api/library") => await OnUi(() => Ok(new { games = _host.Games().Select(Summary).ToList() })),
             ("GET", "/api/now-playing") => await OnUi(() => Ok(NowPlaying())),
-            ("GET", "/api/stats") => await OnUi(() => Ok(Stats(
+            ("GET", "/api/stats") => await OnUi(() => Ok(Stats(device.Id,
                 int.TryParse(request.Query.GetValueOrDefault("days"), out var days) ? Math.Clamp(days, 1, 400) : 14))),
             ("GET", "/api/cover-lookup") => await CoverLookupAsync(request),
             ("GET", "/api/week") => DateOnly.TryParseExact(request.Query.GetValueOrDefault("monday"), "yyyy-MM-dd", out var monday)
-                ? await OnUi(() => Ok(Week(monday)))
+                ? await OnUi(() => Ok(Week(device.Id, monday)))
                 : Error(400, "Send the week's Monday (yyyy-MM-dd)."),
+            ("POST", "/api/sessions") => await ReceiveSessionsAsync(device, request),
             ("POST", "/api/unpair") => Unpair(device),
             _ => Error(404, "Not found.")
         };
@@ -455,9 +459,10 @@ public sealed class RemoteServer : IDisposable
         : new { playing = false, id = (string?)null, name = (string?)null, sinceUtc = (DateTime?)null };
 
     /// <summary>The week starting <paramref name="monday"/> on this PC, for the phone app's weekly recap: days (that week and the one before) and top games.</summary>
-    private object Week(DateOnly monday)
+    private object Week(string deviceId, DateOnly monday)
     {
-        var (days, top) = _host.Sessions.WeekFacts(monday, _host.HiddenKeys());
+        // (the asking phone's own sessions left out: it adds them itself)
+        var (days, top) = _host.Sessions.Without(deviceId).WeekFacts(monday, _host.HiddenKeys());
         return new
         {
             days = days.OrderBy(d => d.Key).Select(d => new { date = d.Key.ToString("yyyy-MM-dd"), seconds = d.Value }),
@@ -466,29 +471,83 @@ public sealed class RemoteServer : IDisposable
     }
 
     /// <param name="days">How many days <c>lastDays</c> holds (today last): 14 for the chart, more for the phone's combined streak.</param>
-    private object Stats(int days)
+    /// <summary>
+    /// The stats for the phone asking (<paramref name="deviceId"/>): this PC's, and those of the other paired phones, but not its
+    /// own sessions, which it adds itself.
+    /// </summary>
+    private object Stats(string deviceId, int days)
     {
         var games = _host.Games();
-        var perDay = _host.Sessions.SecondsPerDay();
+        var log = _host.Sessions.Without(deviceId);
+        var perDay = log.SecondsPerDay();
         var today = DateOnly.FromDateTime(DateTime.Now);
-        var (current, longest) = _host.Sessions.Streaks();
+        var (current, longest) = log.Streaks();
+        var others = log.DeviceGames();   // (the other phones' games)
 
         return new
         {
-            games = games.Count,
-            gamesPlayed = games.Count(g => g.PlaytimeSeconds > 0),
-            totalSeconds = games.Sum(g => g.PlaytimeSeconds),
-            thisWeekSeconds = _host.Sessions.SecondsThisWeek(),
+            games = games.Count + others.Count,
+            gamesPlayed = games.Count(g => g.PlaytimeSeconds > 0) + others.Count,
+            totalSeconds = games.Sum(g => g.PlaytimeSeconds) + others.Sum(g => g.Seconds),
+            thisWeekSeconds = log.SecondsThisWeek(),
             streakDays = current,
             longestStreakDays = longest,
             lastDays = Enumerable.Range(0, days)
                 .Select(i => today.AddDays(i - (days - 1)))
                 .Select(day => new { date = day.ToString("yyyy-MM-dd"), seconds = perDay.GetValueOrDefault(day) }),
             mostPlayed = games.Where(g => g.PlaytimeSeconds > 0)
-                .OrderByDescending(g => g.PlaytimeSeconds)
+                .Select(g => (Id: RemoteProtocol.GameId(g.LaunchTarget), Name: g.DisplayName, Seconds: g.PlaytimeSeconds))
+                .Concat(others.Select(o => (Id: "", Name: $"{o.Name} ({o.Device})", o.Seconds)))
+                .OrderByDescending(g => g.Seconds)
                 .Take(5)
-                .Select(g => new { id = RemoteProtocol.GameId(g.LaunchTarget), name = g.DisplayName, seconds = g.PlaytimeSeconds })
+                .Select(g => new { id = g.Id, name = g.Name, seconds = g.Seconds })
         };
+    }
+
+    /// <summary>One session as a phone sends it: its game (the app's package), the game's name, when it started and how long.</summary>
+    private sealed record SyncedSession(string? Game, string? Name, DateTime StartUtc, long Seconds);
+
+    private sealed record SessionsBody(List<SyncedSession>? Sessions);
+
+    /// <summary>
+    /// A paired phone sending the sessions it played (POST /api/sessions, a few dozen at a time): kept with this PC's, so the
+    /// Stats tab and the weekly recap count them too. Sessions already here are skipped, so sending again is harmless.
+    /// </summary>
+    private async Task<Response> ReceiveSessionsAsync(RemoteDevices.Device device, RemoteRequest request)
+    {
+        SessionsBody? body;
+        try
+        {
+            body = JsonSerializer.Deserialize<SessionsBody>(request.Body, Json);
+        }
+        catch (JsonException)
+        {
+            return Error(400, "That isn't a list of sessions.");
+        }
+
+        if ((body?.Sessions?.Count ?? 0) > 200) return Error(400, "Send at most 200 sessions at a time.");
+
+        var now = DateTime.UtcNow;
+        var valid = (body?.Sessions ?? [])
+            .Where(s => !string.IsNullOrWhiteSpace(s.Game) && s.Game.Length <= 200 && s.Seconds is > 0 and <= 24 * 3600 &&
+                        s.StartUtc > new DateTime(2020, 1, 1) && s.StartUtc < now.AddDays(1))
+            .Select(s => new SessionLog.Session
+            {
+                Key = SessionLog.DeviceKey(s.Game!),
+                Name = string.IsNullOrWhiteSpace(s.Name) ? s.Game! : s.Name.Trim()[..Math.Min(s.Name.Trim().Length, 120)],
+                StartUtc = s.StartUtc.ToUniversalTime(),
+                Seconds = s.Seconds
+            })
+            .ToList();
+
+        var added = await OnUi(() =>
+        {
+            var count = _host.Sessions.MergeFrom(device.Id, device.Name, valid);
+            if (count > 0)
+                _host.SessionsChanged?.Invoke();
+            return count;
+        });
+        return Ok(new { received = valid.Count, added });
     }
 
     private async Task<Response> CoverAsync(string id)
