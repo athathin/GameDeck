@@ -391,13 +391,8 @@
                     <Border x:Name="FilterLine" Width="1" Margin="14,0,6,0" Background="{DynamicResource HoverBg}" VerticalAlignment="Top"
                             Height="{StaticResource ToolbarHeight}"/>
 
-                    <!-- looks for new and removed games in every launcher (Settings' "Scan for games"); under the Big Picture
-                         button, as the filter icon is under Settings -->
-                    <Button x:Name="RefreshLibraryButton" Style="{StaticResource IconButton}" VerticalAlignment="Top"
-                            Content="&#xE72C;" Click="RefreshLibraryButton_Click"
-                            ToolTip="Refresh: look for games installed or removed in your launchers"/>
-
-                    <!-- filter icon (like Steam): sort, launcher, category and hidden games live in its menu -->
+                    <!-- filter icon (like Steam): sort, launcher, category and hidden games live in its menu; under the Big
+                         Picture button, as the refresh icon is under Settings -->
                     <Button x:Name="FilterButton" Margin="8,0,0,0" VerticalAlignment="Top" Content="&#xE71C;"
                             Click="FilterButton_Click" ToolTip="Sort and filter">
                         <Button.Style>
@@ -411,6 +406,11 @@
                             </Style>
                         </Button.Style>
                     </Button>
+
+                    <!-- looks for new and removed games in every launcher (Settings' "Scan for games") -->
+                    <Button x:Name="RefreshLibraryButton" Style="{StaticResource IconButton}" VerticalAlignment="Top"
+                            Content="&#xE72C;" Click="RefreshLibraryButton_Click"
+                            ToolTip="Refresh: look for games installed or removed in your launchers"/>
 
                     <!-- the filter panel (like Steam's "Library Filters"); its lists are filled in when it opens -->
                     <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterButton}" Placement="Bottom"
