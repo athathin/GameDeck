@@ -221,7 +221,10 @@
         <!-- artwork of the "pick a game for me" tile: a tilted wall of fake covers with the text on top -->
         <DataTemplate x:Key="RandomTileArt">
                                 <Grid IsHitTestVisible="False">
-                                    <Border Background="#141A2B"/>
+                                    <!-- the background and the shade reach 4 past the tile's edges (the tile's rounded clip cuts them):
+                                         scaled to the tile's size they could end a fraction of a pixel short of the edge, while the
+                                         tilted covers go on, leaving a thin bright line of them along the bottom -->
+                                    <Border Background="#141A2B" Margin="-4"/>
                                     <Canvas Width="280" Height="410" HorizontalAlignment="Center" VerticalAlignment="Center"
                                             RenderTransformOrigin="0.5,0.5">
                                         <Canvas.RenderTransform>
@@ -244,7 +247,7 @@
                                         <Border Canvas.Left="210" Canvas.Top="152" Width="62" Height="93" CornerRadius="3" Background="{StaticResource FakeCover1}"/>
                                         <Border Canvas.Left="210" Canvas.Top="253" Width="62" Height="93" CornerRadius="3" Background="{StaticResource FakeCover4}"/>
                                     </Canvas>
-                                    <Border>
+                                    <Border Margin="-4">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                                 <GradientStop Color="#33141A2B" Offset="0"/>
@@ -330,8 +333,9 @@
                             Minimum="0" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True"
                             SmallChange="1" LargeChange="1" ValueChanged="TileSlider_ValueChanged"/>
 
-                    <!-- search box; the filters that are on show up as chips above the text, each with its own x -->
-                    <Border Width="290" Background="{DynamicResource RaisedBg}" CornerRadius="6" VerticalAlignment="Top">
+                    <!-- search box; the filters that are on show up as chips above the text, each with its own x. It ends
+                         under the thin line of the row above (see RefreshLibraryButton's margin) -->
+                    <Border Width="236" Background="{DynamicResource RaisedBg}" CornerRadius="6" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
                                 <WrapPanel x:Name="FilterChips" Margin="8,8,30,0" Visibility="Collapsed"/>
@@ -381,6 +385,13 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+
+                    <!-- looks for new and removed games in every launcher (Settings' "Scan for games"). It sits under the Big
+                         Picture button, as the filter icon sits under Settings. The thin line above ends 14 before the Big Picture
+                         button (its own right margin 6 + the button's margin 8): the same 14 here ends the search box under it -->
+                    <Button x:Name="RefreshLibraryButton" Style="{StaticResource IconButton}" Margin="14,0,0,0" VerticalAlignment="Top"
+                            Content="&#xE72C;" Click="RefreshLibraryButton_Click"
+                            ToolTip="Refresh: look for games installed or removed in your launchers"/>
 
                     <!-- filter icon (like Steam): sort, launcher, category and hidden games live in its menu -->
                     <Button x:Name="FilterButton" Margin="8,0,0,0" VerticalAlignment="Top" Content="&#xE71C;"

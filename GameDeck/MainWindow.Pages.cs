@@ -121,6 +121,20 @@ public partial class MainWindow
             ProviderActions.Uninstall(line.Game);
     }
 
+    /// <summary>The library's refresh icon: the same scan as Settings' "Scan for games" (greyed out while it runs).</summary>
+    private async void RefreshLibraryButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshLibraryButton.IsEnabled = false;
+        try
+        {
+            await ScanAsync();
+        }
+        finally
+        {
+            RefreshLibraryButton.IsEnabled = true;
+        }
+    }
+
     private void RefreshStatsButton_Click(object sender, RoutedEventArgs e)
     {
         _refreshLaunchers = true;
