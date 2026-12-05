@@ -297,7 +297,7 @@
 
                     <StackPanel x:Name="LauncherBarPanel" Orientation="Horizontal" Visibility="Collapsed">
                         <StackPanel x:Name="LauncherBar" Orientation="Horizontal"/>
-                        <Border Width="1" Height="24" Margin="14,0,6,0" Background="{DynamicResource HoverBg}" VerticalAlignment="Center"/>
+                        <Border x:Name="LauncherLine" Width="1" Height="24" Margin="14,0,6,0" Background="{DynamicResource HoverBg}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button x:Name="BigPictureButton" Style="{StaticResource IconButton}"
                             FocusVisualStyle="{x:Null}" Content="&#xE7FC;"
@@ -333,9 +333,9 @@
                             Minimum="0" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True"
                             SmallChange="1" LargeChange="1" ValueChanged="TileSlider_ValueChanged"/>
 
-                    <!-- search box; the filters that are on show up as chips above the text, each with its own x. It ends
-                         under the thin line of the row above (see RefreshLibraryButton's margin) -->
-                    <Border Width="236" Background="{DynamicResource RaisedBg}" CornerRadius="6" VerticalAlignment="Top">
+                    <!-- search box; the filters that are on show up as chips above the text, each with its own x. With the
+                         launchers spread over the same width (SpreadLauncherBar), it ends under the last launcher -->
+                    <Border Width="221" Background="{DynamicResource RaisedBg}" CornerRadius="6" VerticalAlignment="Top">
                         <StackPanel>
                             <Grid>
                                 <WrapPanel x:Name="FilterChips" Margin="8,8,30,0" Visibility="Collapsed"/>
@@ -386,10 +386,14 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- looks for new and removed games in every launcher (Settings' "Scan for games"). It sits under the Big
-                         Picture button, as the filter icon sits under Settings. The thin line above ends 14 before the Big Picture
-                         button (its own right margin 6 + the button's margin 8): the same 14 here ends the search box under it -->
-                    <Button x:Name="RefreshLibraryButton" Style="{StaticResource IconButton}" Margin="14,0,0,0" VerticalAlignment="Top"
+                    <!-- the thin line between the launchers and Big Picture, carried down to the bottom of this row: the same
+                         margins as that line, so it sits right under it (JoinLauncherLine stretches it up to meet it) -->
+                    <Border x:Name="FilterLine" Width="1" Margin="14,0,6,0" Background="{DynamicResource HoverBg}" VerticalAlignment="Top"
+                            Height="{StaticResource ToolbarHeight}"/>
+
+                    <!-- looks for new and removed games in every launcher (Settings' "Scan for games"); under the Big Picture
+                         button, as the filter icon is under Settings -->
+                    <Button x:Name="RefreshLibraryButton" Style="{StaticResource IconButton}" VerticalAlignment="Top"
                             Content="&#xE72C;" Click="RefreshLibraryButton_Click"
                             ToolTip="Refresh: look for games installed or removed in your launchers"/>
 

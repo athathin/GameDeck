@@ -105,6 +105,8 @@ public partial class MainWindow
     /// </summary>
     private void SpreadLauncherBar()
     {
+        JoinLauncherLine();
+
         var buttons = LauncherBar.Children.OfType<FrameworkElement>().ToList();
         if (buttons.Count == 0 || !FilterBar.IsVisible || FilterBar.ActualWidth <= 0) return;
 
@@ -119,5 +121,25 @@ public partial class MainWindow
 
         for (int i = 0; i < buttons.Count; i++)
             buttons[i].Margin = new Thickness(i == 0 && buttons.Count > 1 ? 0 : gap, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// The thin line between the launchers and Big Picture goes on down to the bottom of the search row: the row's own line
+    /// (FilterLine, right under it) reaches up to where the top one ends, so the two read as one. Without launchers there is
+    /// no line above: the row keeps the space, so the refresh and filter icons stay under Big Picture and Settings.
+    /// </summary>
+    private void JoinLauncherLine()
+    {
+        if (!LauncherLine.IsVisible || !FilterBar.IsVisible)
+        {
+            FilterLine.Visibility = LauncherBarPanel.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Hidden;
+            return;
+        }
+
+        FilterLine.Visibility = Visibility.Visible;
+        var rowHeight = (double)FindResource("ToolbarHeight");
+        var top = LauncherLine.TranslatePoint(new Point(0, LauncherLine.ActualHeight), FilterBar).Y;   // (above the row: negative)
+        FilterLine.Margin = new Thickness(14, top, 6, 0);
+        FilterLine.Height = Math.Max(0, rowHeight - top);
     }
 }
