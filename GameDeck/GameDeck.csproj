@@ -61,7 +61,7 @@
 		<PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
 		<PackageReference Include="ppy.SDL2-CS" Version="1.0.741-alpha" />
 		<!-- QR codes: pairing the phone app (Settings › Remote) -->
-		<PackageReference Include="QRCoder" Version="1.6.0" />
+		<PackageReference Include="QRCoder" Version="1.9.0" />
 	</ItemGroup>
 
 	<ItemGroup>
