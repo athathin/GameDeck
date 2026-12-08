@@ -90,6 +90,7 @@ public sealed class RemoteServer : IDisposable
     private readonly UdpClient? _discovery;
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _slots = new(MaxConnections);
+    private readonly RemoteScreenshots _screenshots = new();
 
     private int _pairing;              // 1 while a pairing question is on screen (only one at a time)
     private long _pairingBlockedUntil; // after a refusal, new requests wait a little (Environment.TickCount64)
@@ -393,6 +394,9 @@ public sealed class RemoteServer : IDisposable
             };
         }
 
+        if (path == "/api/screenshots" || path.StartsWith("/api/screenshots/", StringComparison.Ordinal))
+            return method == "GET" ? await ScreenshotsAsync(device, path["/api/screenshots".Length..]) : Error(405, "Not allowed.");
+
         return (method, path) switch
         {
             ("GET", "/api/library") => await OnUi(() => Ok(new { games = _host.Games().Select(Summary).ToList() })),
@@ -673,6 +677,29 @@ public sealed class RemoteServer : IDisposable
         {
             return Error(404, "No cover.");
         }
+    }
+
+    /// <summary>
+    /// GET /api/screenshots: the Media tab's pictures. …/{id}/thumb and …/{id}: one of them. Only for the app: pictures of the
+    /// screen are private, so they only ever travel encrypted.
+    /// </summary>
+    private async Task<Response> ScreenshotsAsync(RemoteDevices.Device device, string rest)
+    {
+        if (!device.Secure) return Error(403, "Only the GameDeck app can see the screenshots.");
+
+        var games = await OnUi(() => _host.AllGames());
+        var parts = rest.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length == 0)
+            return Ok(new { shots = await Task.Run(() => _screenshots.List(games)) });
+
+        var thumbnail = parts is [_, "thumb"];
+        if (parts.Length > 1 && !thumbnail) return Error(404, "Not found.");
+
+        var jpeg = await Task.Run(() => _screenshots.FileOf(parts[0], games) is { } file
+            ? RemoteScreenshots.Jpeg(file, thumbnail)
+            : null);
+        return jpeg is null ? Error(404, "No such picture.") : new Response(200, "image/jpeg", jpeg, "private, max-age=86400");
     }
 
     private async Task<Response> LaunchAsync(string id)
