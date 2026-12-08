@@ -47,9 +47,9 @@ public partial class MainWindow
         if (edit.Favorite is { } favorite) _userData.SetFavorite(game, favorite);
         if (edit.Status is { } status) _userData.SetStatus(game, status);
         if (edit.Notes is { } notes) _userData.SetNotes(game, notes);
-        if (edit.Rating is { } rating) SetRating(game, rating);   // (its open page shows the new stars)
+        if (edit.Rating is { } rating) _userData.SetRating(game, rating);
 
-        Refresh();   // the game may move, or leave a filtered view
+        Refresh();   // the game may move, or leave a filtered view (its open page follows by itself)
     }
 
     /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>

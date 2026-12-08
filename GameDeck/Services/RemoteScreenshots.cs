@@ -18,6 +18,8 @@ internal sealed class RemoteScreenshots
 
     private volatile IReadOnlyDictionary<string, string> _files = new Dictionary<string, string>();   // id → file, of the last list
 
+    private readonly object _reading = new();
+
     /// <summary>Reads the folders (call off the UI thread).</summary>
     public List<Shot> List(IReadOnlyCollection<Game> games)
     {
@@ -38,7 +40,9 @@ internal sealed class RemoteScreenshots
     /// <summary>The file with that id, or null. Not listed since GameDeck started: the folders are read first.</summary>
     public string? FileOf(string id, IReadOnlyCollection<Game> games)
     {
-        if (!_files.ContainsKey(id)) List(games);
+        if (!_files.ContainsKey(id))
+            lock (_reading)   // (a screenful of thumbnails asked for at once reads the folders once, not once each)
+                if (!_files.ContainsKey(id)) List(games);
         return _files.GetValueOrDefault(id);
     }
 

@@ -191,6 +191,8 @@ internal static class RemoteProtocol
 
     private sealed record GameEditBody(bool? Favorite, int? Rating, string? Status, string? Notes);
 
+    private static readonly JsonSerializerOptions EditJson = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>
     /// {"favorite": true, "rating": 0 to 5, "status": "Up next", "notes": "…"}, each optional (empty notes remove them). Null
     /// when it isn't that, a value is out of range, or there is nothing in it.
@@ -200,7 +202,7 @@ internal static class RemoteProtocol
         GameEditBody? body;
         try
         {
-            body = JsonSerializer.Deserialize<GameEditBody>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            body = JsonSerializer.Deserialize<GameEditBody>(json, EditJson);
         }
         catch (JsonException)
         {

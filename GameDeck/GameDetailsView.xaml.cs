@@ -93,8 +93,7 @@ public partial class GameDetailsView : UserControl
 
         ShowLeftOff(game);
 
-        CloseNotesEditor();
-        ShowNotes(game);
+        CloseNotesEditor();   // (and shows this game's note)
 
         Shots = [];   // (the last game's pictures must not stay while this game's are being found)
         ShotsWrap.Children.Clear();
@@ -386,8 +385,7 @@ public partial class GameDetailsView : UserControl
 
         var notes = NotesBox.Text;
         CloseNotesEditor();
-        NotesRequested?.Invoke(this, (game, notes));
-        ShowNotes(game);
+        NotesRequested?.Invoke(this, (game, notes));   // (the page follows the game's new note)
     }
 
     private void CancelNotes_Click(object sender, RoutedEventArgs e) => CloseNotesEditor();
