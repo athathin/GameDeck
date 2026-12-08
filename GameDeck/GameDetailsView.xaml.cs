@@ -36,6 +36,13 @@ public partial class GameDetailsView : UserControl
         // would look for Game properties on MainWindow and report "property not found".
         DataContext = null;
 
+        // changed while the page is open (on the phone, in "Edit…", in Big Picture): the page follows
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is Game before) before.PropertyChanged -= Game_PropertyChanged;
+            if (e.NewValue is Game now) now.PropertyChanged += Game_PropertyChanged;
+        };
+
         // the shade over the background is in the page's color: made again when the theme changes (only while on screen)
         MakeBackdropShade();
         Loaded += (_, _) =>
@@ -86,8 +93,8 @@ public partial class GameDetailsView : UserControl
 
         ShowLeftOff(game);
 
-        NotesText.Text = game.Notes ?? "";
-        NotesPanel.Visibility = game.HasNotes ? Visibility.Visible : Visibility.Collapsed;
+        CloseNotesEditor();
+        ShowNotes(game);
 
         Shots = [];   // (the last game's pictures must not stay while this game's are being found)
         ShotsWrap.Children.Clear();
@@ -327,6 +334,69 @@ public partial class GameDetailsView : UserControl
             _ => "From the Steam store"
         } + (info.FilledFromIgdb ? " and IGDB" : "");
         AboutSource.Visibility = Visibility.Visible;
+    }
+
+    private void Game_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not Game game) return;
+
+        switch (e.PropertyName)
+        {
+            case nameof(Game.Notes): ShowNotes(game); break;
+            case nameof(Game.Rating): ShowRating(game); break;
+            case nameof(Game.LeftOff) or nameof(Game.LeftOffUtc): ShowLeftOff(game); break;
+        }
+    }
+
+    // ---- the notes: shown, and (desktop) written right on the page ----
+
+    /// <summary>The note was saved on the page (empty: removed).</summary>
+    public event EventHandler<(Game Game, string Notes)>? NotesRequested;
+
+    /// <summary>The note can be added and edited here (the desktop window's page).</summary>
+    public bool CanEditNotes { get; set; }
+
+    public bool IsEditingNotes => NotesEditor.Visibility == Visibility.Visible;
+
+    private void ShowNotes(Game game)
+    {
+        if (!ReferenceEquals(DataContext, game)) return;
+
+        NotesText.Text = game.Notes ?? "";
+        NotesText.Visibility = game.HasNotes && !IsEditingNotes ? Visibility.Visible : Visibility.Collapsed;
+        EditNotesButton.Content = game.HasNotes ? "✎  Edit" : "＋  Add a note…";
+        EditNotesButton.Visibility = CanEditNotes && !IsEditingNotes ? Visibility.Visible : Visibility.Collapsed;
+        NotesPanel.Visibility = CanEditNotes || game.HasNotes ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void EditNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not Game game) return;
+
+        NotesBox.Text = game.Notes ?? "";
+        NotesEditor.Visibility = Visibility.Visible;
+        ShowNotes(game);
+        NotesBox.CaretIndex = NotesBox.Text.Length;
+        NotesBox.Focus();
+    }
+
+    private void SaveNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not Game game) return;
+
+        var notes = NotesBox.Text;
+        CloseNotesEditor();
+        NotesRequested?.Invoke(this, (game, notes));
+        ShowNotes(game);
+    }
+
+    private void CancelNotes_Click(object sender, RoutedEventArgs e) => CloseNotesEditor();
+
+    /// <summary>Stops writing without saving (Cancel, Esc, another game's page).</summary>
+    public void CloseNotesEditor()
+    {
+        NotesEditor.Visibility = Visibility.Collapsed;
+        if (DataContext is Game game) ShowNotes(game);
     }
 
     // ---- the rating: five stars to click ----

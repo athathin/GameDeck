@@ -284,6 +284,8 @@ public partial class MainWindow
     /// <summary>A star on the game's page was clicked.</summary>
     private void DetailsPanel_RatingRequested(object? sender, (Game Game, int Rating) e) => SetRating(e.Game, e.Rating);
 
+    private void DetailsPanel_NotesRequested(object? sender, (Game Game, string Notes) e) => _userData.SetNotes(e.Game, e.Notes);
+
     private void SetRating(Game game, int rating)
     {
         _userData.SetRating(game, rating);

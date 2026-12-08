@@ -912,7 +912,8 @@
                                BackRequested="DetailsPanel_BackRequested"
                                PlayRequested="DetailsPanel_PlayRequested"
                                ScreenshotRequested="DetailsPanel_ScreenshotRequested"
-                               RatingRequested="DetailsPanel_RatingRequested"/>
+                               RatingRequested="DetailsPanel_RatingRequested"
+                               CanEditNotes="True" NotesRequested="DetailsPanel_NotesRequested"/>
 
         <!-- (the settings, opened with the gear, have a window of their own: SettingsWindow) -->
     </Grid>

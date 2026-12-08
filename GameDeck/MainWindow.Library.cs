@@ -238,7 +238,8 @@ public partial class MainWindow
         {
             if (e.Key == Key.Escape)
             {
-                CloseDetails();
+                if (DetailsPanel.IsEditingNotes) DetailsPanel.CloseNotesEditor();   // (first out of the note, then the page)
+                else CloseDetails();
                 e.Handled = true;
             }
             return;
