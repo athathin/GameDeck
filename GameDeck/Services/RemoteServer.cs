@@ -26,6 +26,9 @@ public sealed class RemoteHost
     /// <summary>Asks the user on this PC whether a device may pair (name, code); false when refused or not answered in time.</summary>
     public required Func<string, string, Task<bool>> AskToPair { get; init; }
 
+    /// <summary>Saves what the app changed on a game (favorite, rating, status, notes).</summary>
+    public required Action<Game, GameEdit> Edit { get; init; }
+
     public required SessionLog Sessions { get; init; }
 
     /// <summary>The launch targets of the hidden games (their sessions stay out of what a phone sees).</summary>
@@ -53,7 +56,8 @@ public sealed class RemoteHost
 /// <summary>
 /// Remote: lets the GameDeck app on a phone (or the small page at http://this-pc:47820 in a browser) see the library and start
 /// games on this PC. Off unless the user turns it on (Settings › Remote). Only answers the home network, only lets in devices
-/// the user allowed on this PC (pairing), and only reads: the one thing a device can do is press Play.
+/// the user allowed on this PC (pairing). A device reads and presses Play; the app (encrypted) can also change a game's
+/// favorite, rating, status and notes, close the running game, and put the PC to sleep or turn it off.
 /// A tiny HTTP server of its own (TcpListener): Windows' HttpListener would need administrator rights to listen on the network.
 /// Also answers "where is GameDeck?" broadcasts (UDP, same port) so the app finds the PC without anyone typing an address.
 /// <para>
@@ -390,6 +394,7 @@ public sealed class RemoteServer : IDisposable
                 ("GET", "") => await OnUi(() => FindGame(id) is { } game ? Ok(Details(game)) : Error(404, "No such game.")),
                 ("GET", "cover") => await CoverAsync(id),
                 ("POST", "launch") => await LaunchAsync(id),
+                ("POST", "edit") => await EditAsync(device, id, request),
                 _ => Error(405, "Not allowed.")
             };
         }
@@ -700,6 +705,20 @@ public sealed class RemoteServer : IDisposable
             ? RemoteScreenshots.Jpeg(file, thumbnail)
             : null);
         return jpeg is null ? Error(404, "No such picture.") : new Response(200, "image/jpeg", jpeg, "private, max-age=86400");
+    }
+
+    /// <summary>POST /api/games/{id}/edit (see RemoteProtocol.ParseEdit): answers with the game's page as it is now.</summary>
+    private async Task<Response> EditAsync(RemoteDevices.Device device, string id, RemoteRequest request)
+    {
+        if (!device.Secure) return Error(403, "Only the GameDeck app can change games.");
+        if (RemoteProtocol.ParseEdit(request.Body) is not { } edit) return Error(400, "That isn't a change to a game.");
+
+        return await OnUi(() =>
+        {
+            if (FindGame(id) is not { } game) return Error(404, "No such game.");
+            _host.Edit(game, edit);
+            return Ok(Details(game));
+        });
     }
 
     private async Task<Response> LaunchAsync(string id)

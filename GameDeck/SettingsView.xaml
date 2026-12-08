@@ -415,7 +415,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Pair the GameDeck app" Style="{StaticResource SettingTitle}"/>
                                     <TextBlock Style="{StaticResource SettingNote}"
-                                               Text="Shows a QR code for the app to scan. The app's connection is encrypted, and it only ever talks to this PC."/>
+                                               Text="Shows a QR code for the app to scan. The app's connection is encrypted, and it only ever talks to this PC. It can also change a game's favorite, rating, status and notes."/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>

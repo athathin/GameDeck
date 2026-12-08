@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using GameDeck.Models;
 
 namespace GameDeck.Services;
 
@@ -12,6 +14,9 @@ namespace GameDeck.Services;
 /// </summary>
 internal sealed record RemoteRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query,
                                      IReadOnlyDictionary<string, string> Headers, byte[] Body, bool Secure = false);
+
+/// <summary>What the app changes on a game: only what it sends; the rest (null) stays as it is.</summary>
+public sealed record GameEdit(bool? Favorite, int? Rating, GameStatus? Status, string? Notes);
 
 /// <summary>
 /// The pure parts of Remote (the GameDeck app on a phone talking to this PC): which addresses count as the home network, the
@@ -180,6 +185,40 @@ internal static class RemoteProtocol
 
     /// <summary>The code the device shows while pairing: exactly six digits.</summary>
     public static bool IsPairCode(string? code) => code is { Length: 6 } && code.All(char.IsAsciiDigit);
+
+    /// <summary>The longest note a phone can save.</summary>
+    public const int MaxNotesLength = 2000;
+
+    private sealed record GameEditBody(bool? Favorite, int? Rating, string? Status, string? Notes);
+
+    /// <summary>
+    /// {"favorite": true, "rating": 0 to 5, "status": "Up next", "notes": "…"}, each optional (empty notes remove them). Null
+    /// when it isn't that, a value is out of range, or there is nothing in it.
+    /// </summary>
+    public static GameEdit? ParseEdit(byte[] json)
+    {
+        GameEditBody? body;
+        try
+        {
+            body = JsonSerializer.Deserialize<GameEditBody>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (body is null || body is { Favorite: null, Rating: null, Status: null, Notes: null }) return null;
+        if (body.Rating is < 0 or > 5 || body.Notes?.Length > MaxNotesLength) return null;
+
+        GameStatus? status = null;
+        if (body.Status is { } label)
+        {
+            status = Enum.GetValues<GameStatus>().Cast<GameStatus?>().FirstOrDefault(s => s!.Value.Label() == label);
+            if (status is null) return null;
+        }
+
+        return new GameEdit(body.Favorite, body.Rating, status, body.Notes);
+    }
 
     /// <summary>A device's name as it will be shown here: trimmed, at most 40 characters, no control characters.</summary>
     public static string CleanDeviceName(string? name)

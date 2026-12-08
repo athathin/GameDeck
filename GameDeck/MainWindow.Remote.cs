@@ -18,6 +18,7 @@ public partial class MainWindow
         AllGames = () => _library.Games.ToList(),
         PlaytimeParts = _userData.PlaytimeParts,
         Sessions = _sessions,
+        Edit = EditFromRemote,
         HiddenKeys = () => _library.Games.Where(g => g.IsHidden).Select(g => g.LaunchTarget).ToHashSet(StringComparer.OrdinalIgnoreCase),
         SessionsChanged = () =>
         {
@@ -38,6 +39,17 @@ public partial class MainWindow
 
         _ = force ? RunningGame.ForceCloseAsync(folder) : RunningGame.CloseAsync(folder);
         return true;
+    }
+
+    /// <summary>Favorite, rating, status or notes changed on the phone: saved the same way the game's menu saves them.</summary>
+    private void EditFromRemote(Game game, GameEdit edit)
+    {
+        if (edit.Favorite is { } favorite) _userData.SetFavorite(game, favorite);
+        if (edit.Status is { } status) _userData.SetStatus(game, status);
+        if (edit.Notes is { } notes) _userData.SetNotes(game, notes);
+        if (edit.Rating is { } rating) SetRating(game, rating);   // (its open page shows the new stars)
+
+        Refresh();   // the game may move, or leave a filtered view
     }
 
     /// <summary>Starts or stops Remote to match its setting (at start-up, and when it is switched in Settings).</summary>
