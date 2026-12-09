@@ -3,6 +3,21 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.9.0 (9 Dec 2026)
+
+New, for the [GameDeck app for Android](https://github.com/athathin/GameDeck-Android) 0.5.0:
+- **Change games from the phone**: favorite, rating, status and notes are saved here, and a game's page shows changes made
+  on either side as they happen.
+- **Screenshots on the phone**: your Media tab, and each game's own, over the encrypted connection only.
+- **Write a game's note on its page** right here (✎ Edit / ＋ Add a note…), phone-written notes included.
+- **Favorites are a heart** (the stars are for ratings), also on a game's page: click it to change. In Big Picture, X does.
+
+Changed and fixed:
+- Games an uninstall left behind (an Epic record of a deleted folder, a Rockstar launcher stub without the game, a few
+  leftover files) are no longer listed, and pressing Play on them no longer starts nothing.
+- The library's top bar is tidier: the search box ends under the last launcher, with refresh and filter icons under Big
+  Picture and Settings.
+
 ## 1.8.0 (30 Nov 2026)
 
 New, for the [GameDeck app for Android](https://github.com/athathin/GameDeck-Android) 0.4.0:

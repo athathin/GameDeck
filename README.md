@@ -50,7 +50,8 @@ games you add yourself), with a desktop mode and a full-screen, controller-frien
 - The [GameDeck app for Android](https://github.com/athathin/GameDeck-Android): pair it by scanning a QR code, then browse
   your PC's library, start a game on the PC from the couch, and see your stats, with your phone's own games next to them.
   It can also turn the PC on (Wake-on-LAN), close the running game, and put the PC to sleep or turn it off (after a
-  60-second countdown on the PC that you can cancel). The connection is encrypted and only works on your home network.
+  60-second countdown on the PC that you can cancel). It can also change a game's favorite, rating, status and notes, and
+  see your screenshots (Media). The connection is encrypted and only works on your home network.
 - **Link your PCs**: the Stats on each of them show the play on all of them (and on the phones paired with any of them).
 - A simple page for a phone's browser, if you allow it.
 
