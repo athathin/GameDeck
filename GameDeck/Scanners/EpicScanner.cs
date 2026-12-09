@@ -38,6 +38,11 @@ public class EpicScanner : IGameScanner
 
             if (string.IsNullOrEmpty(m.Executable)) continue; // not a playable game
 
+            // the manifest stays when the game's folder was deleted by hand: it can't be played
+            if (m.InstallDir is not { Length: > 0 } installDir || !Directory.Exists(installDir) ||
+                !File.Exists(Path.Combine(installDir, m.Executable)))
+                continue;
+
             games.Add(new Game
             {
                 Name = m.Name,

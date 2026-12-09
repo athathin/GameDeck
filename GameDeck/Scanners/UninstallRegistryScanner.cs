@@ -54,6 +54,9 @@ public class UninstallRegistryScanner(string source, Func<string, string, bool> 
                         continue;
                     if (!isGame(name, publisher)) continue;
 
+                    // the entry outlives the game when its uninstaller didn't finish: only a folder with the game in it counts
+                    if (!InstallCheck.HasGameFiles(dir)) continue;
+
                     var exe = (findExe ?? ExeFinder.FindMainExe)(dir);
                     if (exe is null) continue;
 

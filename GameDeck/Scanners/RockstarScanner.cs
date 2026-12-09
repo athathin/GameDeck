@@ -26,7 +26,7 @@ public class RockstarScanner : IGameScanner
 
             using var key = root.OpenSubKey(name);
             var dir = (key?.GetValue("InstallFolder") as string)?.Trim().Trim('"').TrimEnd('\\');
-            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            if (!InstallCheck.HasGameFiles(dir)) continue;   // (also: a folder an uninstall left behind)
             if (games.Any(g => string.Equals(g.InstallDir?.TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase))) continue;
 
             var exe = FindExe(dir);
