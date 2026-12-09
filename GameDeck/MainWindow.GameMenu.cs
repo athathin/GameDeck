@@ -14,8 +14,8 @@ public partial class MainWindow
 
     // the icons of the game menu (Segoe MDL2 Assets)
     private const string PlayIcon = "", EditIcon = "", ManageIcon = "", ConfigureIcon = "",
-                         ShortcutIcon = "", UninstallIcon = "", RemoveIcon = "", FavoriteIcon = "",
-                         UnfavoriteIcon = "", CategoryIcon = "", RateIcon = "", StatusIcon = "",
+                         ShortcutIcon = "", UninstallIcon = "", RemoveIcon = "", FavoriteIcon = "",
+                         UnfavoriteIcon = "", CategoryIcon = "", RateIcon = "", StatusIcon = "",
                          HideIcon = "", UnhideIcon = "", ClearIcon = "";
 
     /// <summary>
@@ -101,6 +101,8 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
         return panel;
     }
+
+    private void DetailsPanel_FavoriteRequested(object? sender, Game game) => ToggleFavorite(game);
 
     private void ToggleFavorite(Game game)
     {

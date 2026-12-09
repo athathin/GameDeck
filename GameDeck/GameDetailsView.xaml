@@ -107,8 +107,18 @@
                                TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding SourceText}" Foreground="{DynamicResource TextMuted}" FontSize="15" Margin="0,4,0,0"/>
 
-                    <Button x:Name="PlayButton" Content="▶  Play" Style="{StaticResource PlayButton}"
-                            HorizontalAlignment="Left" Margin="0,22,0,0" Click="PlayButton_Click"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                        <Button x:Name="PlayButton" Content="▶  Play" Style="{StaticResource PlayButton}" Click="PlayButton_Click"/>
+                        <!-- a favorite or not, at a glance (GameDetailsView.xaml.cs › ShowFavorite); clicking changes it -->
+                        <Button x:Name="FavoriteButton" Style="{StaticResource PillButton}" Margin="16,0,0,0" Padding="16,8" FontSize="14"
+                                VerticalAlignment="Center" Click="Favorite_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="FavoriteGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,0,8,0"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="FavoriteLabel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel x:Name="InfoPanel" Grid.Row="1">

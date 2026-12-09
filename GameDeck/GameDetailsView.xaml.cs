@@ -90,6 +90,7 @@ public partial class GameDetailsView : UserControl
 
         RankText.Text = game.PlaytimeSeconds > 0 ? $"#{rank} of {playedCount}" : "-";
         ShowRating(game);
+        ShowFavorite(game);
 
         ShowLeftOff(game);
 
@@ -343,8 +344,30 @@ public partial class GameDetailsView : UserControl
         {
             case nameof(Game.Notes): ShowNotes(game); break;
             case nameof(Game.Rating): ShowRating(game); break;
+            case nameof(Game.IsFavorite): ShowFavorite(game); break;
             case nameof(Game.LeftOff) or nameof(Game.LeftOffUtc): ShowLeftOff(game); break;
         }
+    }
+
+    // ---- favorite: a heart next to Play ----
+
+    /// <summary>The heart was clicked: the game becomes a favorite, or stops being one.</summary>
+    public event EventHandler<Game>? FavoriteRequested;
+
+    private void ShowFavorite(Game game)
+    {
+        if (!ReferenceEquals(DataContext, game)) return;
+
+        FavoriteGlyph.Text = game.IsFavorite ? "\uEB52" : "\uEB51";
+        FavoriteGlyph.SetResourceReference(TextBlock.ForegroundProperty, game.IsFavorite ? "Accent" : "TextMuted");
+        FavoriteLabel.Text = game.IsFavorite ? "In favorites" : "Add to favorites";
+        FavoriteButton.ToolTip = game.IsFavorite ? "Remove from favorites" : null;
+    }
+
+    private void Favorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is Game game)
+            FavoriteRequested?.Invoke(this, game);
     }
 
     // ---- the notes: shown, and (desktop) written right on the page ----

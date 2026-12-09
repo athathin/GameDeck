@@ -585,12 +585,12 @@
                                     <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
-                                <!-- top right: the star of a favorite, then the badge of the launcher the game comes from -->
+                                <!-- top right: the heart of a favorite, then the badge of the launcher the game comes from -->
                                 <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Orientation="Horizontal">
                                     <Border Background="#99000000" CornerRadius="10" Padding="6,1" IsHitTestVisible="False" Margin="0,0,5,0"
                                             Height="22" VerticalAlignment="Center"
                                             Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="★" Foreground="#FFC857" FontSize="14" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xEB52;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" FontSize="12" VerticalAlignment="Center"/>
                                     </Border>
                                     <!-- the launcher's icon on its own (a soft shadow keeps it visible on light covers); only
                                          the name, shown when the launcher isn't installed, sits on a dark pill -->
@@ -631,7 +631,7 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- the rating, bottom right ("4 ★": a number, so it isn't taken for the favorite star) -->
+                                <!-- the rating, bottom right ("4 ★": a number, like Steam's review scores) -->
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,7"
                                         Background="#99000000" CornerRadius="8" Padding="6,1,6,2" IsHitTestVisible="False"
                                         Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}">
@@ -913,7 +913,8 @@
                                PlayRequested="DetailsPanel_PlayRequested"
                                ScreenshotRequested="DetailsPanel_ScreenshotRequested"
                                RatingRequested="DetailsPanel_RatingRequested"
-                               CanEditNotes="True" NotesRequested="DetailsPanel_NotesRequested"/>
+                               CanEditNotes="True" NotesRequested="DetailsPanel_NotesRequested"
+                               FavoriteRequested="DetailsPanel_FavoriteRequested"/>
 
         <!-- (the settings, opened with the gear, have a window of their own: SettingsWindow) -->
     </Grid>

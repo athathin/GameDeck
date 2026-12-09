@@ -236,11 +236,11 @@
                                         <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
 
-                                    <!-- top right: the star of a favorite, then the badge of the launcher the game comes from -->
+                                    <!-- top right: the heart of a favorite, then the badge of the launcher the game comes from -->
                                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Orientation="Horizontal">
                                         <Border Background="#99000000" CornerRadius="13" Padding="7,1" Height="26" Margin="0,0,6,0"
                                                 Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="★" Foreground="#FFC857" FontSize="17" VerticalAlignment="Center"/>
+                                            <TextBlock Text="&#xEB52;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" FontSize="15" VerticalAlignment="Center"/>
                                         </Border>
                                         <!-- the launcher's icon on its own (a soft shadow keeps it visible on light covers); only
                                              the name, shown when the launcher isn't installed, sits on a dark pill -->
@@ -647,7 +647,8 @@
             <views:GameDetailsView x:Name="DetailsView" Centered="True" PageMargin="32,12,32,72"
                                    BackRequested="DetailsView_BackRequested" PlayRequested="DetailsView_PlayRequested"
                                    ScreenshotRequested="DetailsView_ScreenshotRequested"
-                                   RatingRequested="DetailsView_RatingRequested"/>
+                                   RatingRequested="DetailsView_RatingRequested"
+                                   FavoriteRequested="DetailsView_FavoriteRequested"/>
             <StackPanel x:Name="DetailsHints" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                         Margin="0,0,0,32" SizeChanged="DetailsHints_SizeChanged"/>
         </Grid>

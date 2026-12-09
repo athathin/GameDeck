@@ -144,6 +144,7 @@ public partial class BigPictureWindow
             case PadButton.LeftTrigger or PadButton.RightTrigger: ScrollPage(DetailsView.Scroller, TriggerDirection(button)); break;
             case PadButton.ScrollUp or PadButton.ScrollDown: ScrollSmoothly(DetailsView.Scroller, button); break;
             case PadButton.Y when DetailsView.Shots.Count > 0: OpenShots(DetailsView.Shots, 0); break;
+            case PadButton.X: if (DetailsView.DataContext is Game shown) FavoriteOnDetails(shown); break;
             case PadButton.Left: RateOnDetails(-1); break;
             case PadButton.Right: RateOnDetails(1); break;
             case PadButton.Back: SavePending(); CloseOverlay(); break;
@@ -220,6 +221,7 @@ public partial class BigPictureWindow
             hints.Add((l.Y, "Screenshots"));
 
         hints.Add((ShownKind == ControllerKind.None ? "← →" : "◀ ▶", "Rate"));
+        hints.Add((l.X, "Favorite"));
 
         hints.Add((l.Back, "Back"));
         AddScrollHint(hints, Scrollable(DetailsView.Scroller));
@@ -249,6 +251,21 @@ public partial class BigPictureWindow
     /// </summary>
     private void DetailsHints_SizeChanged(object sender, SizeChangedEventArgs e) =>
         DetailsView.PageMargin = new Thickness(32, 12, 32, 32 + 16 + DetailsHints.ActualHeight - 24);
+
+    private void DetailsView_FavoriteRequested(object? sender, Game game) => FavoriteOnDetails(game);
+
+    private void FavoriteOnDetails(Game game)
+    {
+        if (ReferenceEquals(Carousel.SelectedItem, game))
+        {
+            ToggleFavorite();
+            return;
+        }
+
+        // (opened from a picture, or already gone from the Favorites row behind the page)
+        _toggleFavorite(game);
+        if (_tab == 1) ApplyTab(preserveSelection: true);
+    }
 
     /// <summary>A star on the game's page was clicked with the mouse.</summary>
     private void DetailsView_RatingRequested(object? sender, (Game Game, int Rating) e)
