@@ -14,7 +14,8 @@ public class RockstarScanner : IGameScanner
 {
     public List<Game> Scan()
     {
-        var games = new UninstallRegistryScanner("Rockstar", IsGame, FindExe).Scan();
+        var games = new UninstallRegistryScanner("Rockstar", IsGame, FindExe).Scan()
+            .Where(g => HasGameExe(g.InstallDir)).ToList();
 
         // second source: Rockstar's own key (only for folders the first source didn't already find)
         using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\Rockstar Games");
@@ -29,6 +30,8 @@ public class RockstarScanner : IGameScanner
             if (!InstallCheck.HasGameFiles(dir)) continue;   // (also: a folder an uninstall left behind)
             if (games.Any(g => string.Equals(g.InstallDir?.TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase))) continue;
 
+            if (!HasGameExe(dir)) continue;
+
             var exe = FindExe(dir);
             if (exe is null) continue;
 
@@ -36,6 +39,25 @@ public class RockstarScanner : IGameScanner
         }
 
         return games;
+    }
+
+    /// <summary>
+    /// The game itself is in its folder (RDR2.exe, GTA5.exe: tens of megabytes), not just the small "Play…" program that is
+    /// left when the game was uninstalled. That stub opens the Rockstar Games Launcher, which then has no game to start.
+    /// </summary>
+    internal static bool HasGameExe(string? dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir)) return false;
+
+        var exe = ExeFinder.FindMainExe(dir);
+        try
+        {
+            return exe is not null && new FileInfo(exe).Length >= 5L * 1024 * 1024;
+        }
+        catch (IOException)
+        {
+            return true;   // (can't tell: better listed than hidden)
+        }
     }
 
     /// <summary>The Rockstar Games Launcher and Social Club are programs, not games.</summary>
