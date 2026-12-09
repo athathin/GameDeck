@@ -274,18 +274,35 @@ public partial class MainWindow : Window
     private void HideToTray()
     {
         _settingsWindow?.Close();   // (it would stay on screen without the window it belongs to)
-        StartInTray();
+
+        // without a tray icon there would be no way back to a hidden window: minimize it instead
+        if (!StartInTray())
+        {
+            WindowState = WindowState.Minimized;
+            return;
+        }
         Hide();
     }
 
     /// <summary>Puts the icon in the tray without showing the window (used when Windows starts GameDeck at sign-in).</summary>
-    public void StartInTray()
+    /// <returns>False when the tray icon couldn't be made (its parts failed to load): the log has the error.</returns>
+    public bool StartInTray()
     {
-        _tray ??= new TrayIcon(open: ShowFromTray, settings: OpenSettingsFromTray, bigPicture: OpenBigPicture, exit: ExitApp,
-                               recentGames: RecentGamesForTray,
-                               afterGame: AfterGameForTray, setAfterGame: choice => _afterGame = choice);
+        try
+        {
+            _tray ??= new TrayIcon(open: ShowFromTray, settings: OpenSettingsFromTray, bigPicture: OpenBigPicture, exit: ExitApp,
+                                   recentGames: RecentGamesForTray,
+                                   afterGame: AfterGameForTray, setAfterGame: choice => _afterGame = choice);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or TypeInitializationException or InvalidOperationException)
+        {
+            CrashLog.Write(ex, "The tray icon");
+            return false;
+        }
+
         _tray.Show();
         ReleaseMemory();
+        return true;
     }
 
     /// <summary>The five games played last (hidden ones left out), for the tray menu. Clicking one starts it.</summary>

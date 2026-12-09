@@ -63,6 +63,10 @@ public partial class MessageDialog : Window
 
             ButtonRow.Children.Add(button);
         }
+
+        // three buttons with long names are wider than the text column: the dialog grows to hold them (cut off on the left otherwise)
+        ButtonRow.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        TextColumn.Width = Math.Max(TextColumn.Width, ButtonRow.DesiredSize.Width);
     }
 
     // ---------- helpers ----------
