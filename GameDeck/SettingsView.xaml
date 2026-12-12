@@ -488,6 +488,25 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{StaticResource SettingCard}">
+                            <DockPanel>
+                                <Button x:Name="ReleaseNotesButton" DockPanel.Dock="Right" Content="Show" Style="{StaticResource CardButton}"
+                                        Margin="20,0,0,0" Click="ReleaseNotesButton_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Release notes" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="What changed in the version you have." Style="{StaticResource SettingNote}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <CheckBox x:Name="ShowReleaseNotesCheckBox" Style="{StaticResource SettingSwitch}"
+                                  Checked="ShowReleaseNotesCheckBox_Changed" Unchecked="ShowReleaseNotesCheckBox_Changed">
+                            <StackPanel>
+                                <TextBlock Text="Show the release notes after an update" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Once, the first time the new version opens." Style="{StaticResource SettingNote}"/>
+                            </StackPanel>
+                        </CheckBox>
+
 
                         <TextBlock Text="Backup" Style="{StaticResource SettingHeading}"/>
                         <Border Style="{StaticResource SettingCard}">

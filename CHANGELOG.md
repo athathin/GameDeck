@@ -3,6 +3,13 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.10.1 (13 Dec 2026)
+
+New:
+- **A new release notes window** after each update: what changed, grouped as updates and bug fixes, with a link to report
+  a bug, request a feature, or share a thought. Tick "Don't show again" to stop it.
+- **Settings › System › Release notes** shows them again for the version you have, and a switch turns them on or off.
+
 ## 1.10.0 (13 Dec 2026)
 
 A bridge to the new version numbers: this is the same program as 0.1.11. It lets copies on 1.9.0 update, because they

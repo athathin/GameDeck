@@ -23,6 +23,7 @@ public partial class SettingsView : UserControl
     public event EventHandler? ExportRequested;
     public event EventHandler? ImportRequested;
     public event EventHandler? CheckUpdatesRequested;
+    public event EventHandler? ReleaseNotesRequested;
 
     // True while the code (not the user) changes a checkbox, so that doesn't count as a choice.
     // The checkboxes react to Checked / Unchecked rather than Click so that every way of toggling works
@@ -118,6 +119,7 @@ public partial class SettingsView : UserControl
         IgdbSecretBox.Password = SettingsService.IgdbClientSecret ?? "";
 
         AutoUpdateCheckBox.IsChecked = SettingsService.AutoUpdate;
+        ShowReleaseNotesCheckBox.IsChecked = SettingsService.ShowReleaseNotes;
         VersionText.Text = $"You have GameDeck {UpdateService.CurrentVersionText}. New versions come from github.com/athathin/GameDeck.";
 
         MinimizeOnLaunchCheckBox.IsChecked = SettingsService.MinimizeOnLaunch;
@@ -749,6 +751,15 @@ public partial class SettingsView : UserControl
         UpdateStatusText.Text = text;
         UpdateStatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         CheckUpdatesButton.IsEnabled = !busy;
+    }
+
+    private void ReleaseNotesButton_Click(object sender, RoutedEventArgs e) => ReleaseNotesRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ShowReleaseNotesCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updating) return;
+
+        SettingsService.ShowReleaseNotes = ShowReleaseNotesCheckBox.IsChecked == true;
     }
 
     private void AutoUpdateCheckBox_Changed(object sender, RoutedEventArgs e)

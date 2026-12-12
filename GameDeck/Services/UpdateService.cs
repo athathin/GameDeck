@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Globalization;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -16,7 +17,7 @@ public static class UpdateService
     private const string Repo = "athathin/GameDeck";
 
     /// <summary>A newer version that can be installed.</summary>
-    public record UpdateInfo(Version Version, string Url, long Size, string? Sha256, string? Notes = null);
+    public record UpdateInfo(Version Version, string Url, long Size, string? Sha256, string? Notes = null, DateTimeOffset? Date = null);
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -119,6 +120,7 @@ public static class UpdateService
 
             var notes = root.TryGetProperty("body", out var body) ? body.GetString() : null;
             if (notes is { Length: > 1500 }) notes = notes[..1500] + "…";
+            var date = PublishedDate(root);
 
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
             {
@@ -133,7 +135,7 @@ public static class UpdateService
                     text.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
                     sha = text["sha256:".Length..];
 
-                return new CheckResult(new UpdateInfo(latest, url, asset.GetProperty("size").GetInt64(), sha, notes), false);
+                return new CheckResult(new UpdateInfo(latest, url, asset.GetProperty("size").GetInt64(), sha, notes, date), false);
             }
 
             return new CheckResult(null, true);   // a newer release without a file for this PC
@@ -207,7 +209,7 @@ public static class UpdateService
             }
 
             // the new version must show that it starts (MarkHealthy); until then the old file is kept to go back to
-            SaveState(new UpdateState { PendingVersion = VersionText(update.Version), Notes = update.Notes });
+            SaveState(new UpdateState { PendingVersion = VersionText(update.Version), Notes = update.Notes, NotesDate = update.Date });
 
             return true;
         }
@@ -344,6 +346,7 @@ public static class UpdateService
         public string? NotesFor { get; set; }          // the version the saved notes belong to (kept until they have been shown)
         public string? SkipVersion { get; set; }       // a version that was rolled back: not offered again
         public string? Notes { get; set; }             // what's new in the pending version
+        public DateTimeOffset? NotesDate { get; set; } // when that version was released
     }
 
     private static readonly string StatePath = Path.Combine(
@@ -451,7 +454,7 @@ public static class UpdateService
             var state = LoadState();
             if (state.PendingVersion != CurrentVersionText) return;
 
-            SaveState(new UpdateState { SkipVersion = state.SkipVersion, Notes = state.Notes, NotesFor = CurrentVersionText });
+            SaveState(new UpdateState { SkipVersion = state.SkipVersion, Notes = state.Notes, NotesDate = state.NotesDate, NotesFor = CurrentVersionText });
 
             if (cleanUp)
                 CleanUpOldVersion();
@@ -463,7 +466,7 @@ public static class UpdateService
     }
 
     /// <summary>The release notes of the version that was just installed, once. Null when there are none (or they were shown).</summary>
-    public static (string Version, string Notes)? TakeWhatsNew()
+    public static (string Version, string Notes, DateTimeOffset? Date)? TakeWhatsNew()
     {
         try
         {
@@ -472,13 +475,44 @@ public static class UpdateService
 
             var notes = state.Notes.Trim();
             SaveState(new UpdateState { SkipVersion = state.SkipVersion });
-            return (CurrentVersionText, notes);
+            return (CurrentVersionText, notes, state.NotesDate);
         }
         catch
         {
             return null;
         }
     }
+
+    /// <summary>
+    /// The release notes and date of the running version, from its GitHub release (for Settings › Release notes). Null when
+    /// they can't be read (offline, or a version that was never released, such as the Beta's).
+    /// </summary>
+    public static async Task<(string? Notes, DateTimeOffset? Date)?> FetchNotesAsync(TimeSpan timeout)
+    {
+        try
+        {
+            using var cancel = new CancellationTokenSource(timeout);
+            using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{CurrentVersionText}", cancel.Token);
+            if (!response.IsSuccessStatusCode) return null;
+
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancel.Token), cancellationToken: cancel.Token);
+            var root = json.RootElement;
+            return (root.TryGetProperty("body", out var body) ? body.GetString() : null, PublishedDate(root));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The new-issue page of the project: where "Report a bug, request a feature, or share a thought" leads.</summary>
+    public static string FeedbackUrl => $"https://github.com/{Repo}/issues/new/choose";
+
+    private static DateTimeOffset? PublishedDate(JsonElement release) =>
+        release.TryGetProperty("published_at", out var at) && at.ValueKind == JsonValueKind.String &&
+        DateTimeOffset.TryParse(at.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+            ? date
+            : null;
 
     /// <summary>1.2 and 1.2.0.0 are the same version: always compare with four numbers.</summary>
     private static Version Normalize(Version version) =>

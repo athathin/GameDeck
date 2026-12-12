@@ -82,6 +82,7 @@ public static class SettingsService
         public double SoundVolume { get; set; } = 1.0;
 
         public bool AutoUpdate { get; set; } = true;
+        public bool ShowReleaseNotes { get; set; } = true;
 
         [JsonConverter(typeof(JsonStringEnumConverter))]
         public AppTheme Theme { get; set; } = AppTheme.Dark;
@@ -451,6 +452,17 @@ public static class SettingsService
         set
         {
             Current.AutoUpdate = value;
+            Save();
+        }
+    }
+
+    /// <summary>Show the release notes window once after GameDeck updated itself ("Don't show again" turns it off).</summary>
+    public static bool ShowReleaseNotes
+    {
+        get => Current.ShowReleaseNotes;
+        set
+        {
+            Current.ShowReleaseNotes = value;
             Save();
         }
     }

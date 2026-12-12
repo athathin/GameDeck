@@ -40,6 +40,21 @@ public partial class MainWindow
             ShowUpdateReady($"{update.Version.Major}.{update.Version.Minor}.{update.Version.Build}");
     }
 
+    /// <summary>
+    /// The release notes window. After an update it offers "Don't show again" (which turns the setting off); opened from
+    /// Settings it doesn't.
+    /// </summary>
+    internal void ShowReleaseNotes(string version, DateTimeOffset? date, string? notes, bool afterUpdate)
+    {
+        var palette = new ReleaseNotesWindow.Palette(
+            ThemeService.AppBg, ThemeService.RaisedBg, ThemeService.TextPrimary, ThemeService.TextMuted, ThemeService.RaisedBg,
+            ThemeService.Accent, ThemeService.Accent, System.Windows.Media.Brushes.White);
+        var owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive) ?? this;
+        var window = new ReleaseNotesWindow(owner, palette, "GameDeck", version, date, notes, UpdateService.FeedbackUrl, afterUpdate);
+        window.ShowDialog();
+        if (afterUpdate && window.DontShowAgain) SettingsService.ShowReleaseNotes = false;
+    }
+
     /// <summary>Says that a newer version is there, once per version (it installs when GameDeck starts next).</summary>
     internal void ShowUpdateReady(string version)
     {

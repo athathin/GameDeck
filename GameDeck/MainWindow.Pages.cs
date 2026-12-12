@@ -422,6 +422,18 @@ public partial class MainWindow
             SettingsPanel?.SetUpdateStatus(result, busy: false);
     }
 
+    /// <summary>Settings › Release notes: the running version's notes, read from its GitHub release.</summary>
+    private async void SettingsPanel_ReleaseNotesRequested(object? sender, EventArgs e)
+    {
+        SettingsPanel?.SetUpdateStatus("Reading the release notes…", busy: true);
+        var found = await UpdateService.FetchNotesAsync(TimeSpan.FromSeconds(20));
+        SettingsPanel?.SetUpdateStatus("", busy: false);
+
+        ShowReleaseNotes(UpdateService.CurrentVersionText, found?.Date,
+            found?.Notes ?? "The notes of this version couldn't be read from GitHub (no internet, or a version that was never released).",
+            afterUpdate: false);
+    }
+
     private void SettingsPanel_OnlineCoversChanged(object? sender, EventArgs e)
     {
         if (!SettingsService.OnlineCovers) return;
@@ -547,6 +559,7 @@ public partial class MainWindow
         view.DuplicatesRequested += SettingsPanel_DuplicatesRequested;
         view.ExportRequested += SettingsPanel_ExportRequested;
         view.CheckUpdatesRequested += SettingsPanel_CheckUpdatesRequested;
+        view.ReleaseNotesRequested += SettingsPanel_ReleaseNotesRequested;
         view.ImportRequested += SettingsPanel_ImportRequested;
         view.LauncherToggled += SettingsPanel_LauncherToggled;
         view.SyncRequested += SettingsPanel_SyncRequested;

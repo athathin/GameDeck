@@ -188,8 +188,8 @@ namespace GameDeck
                 UpdateService.MarkHealthy();
 
                 // (only when the window is on screen: when GameDeck started hidden in the tray the notes wait for a later start)
-                if (window.IsVisible && UpdateService.TakeWhatsNew() is { } news)
-                    MessageDialog.Show(window, news.Notes, $"GameDeck was updated to {news.Version}");
+                if (window.IsVisible && UpdateService.TakeWhatsNew() is { } news && SettingsService.ShowReleaseNotes)
+                    window.ShowReleaseNotes(news.Version, news.Date, news.Notes, afterUpdate: true);
             };
             timer.Start();
 
