@@ -5,6 +5,20 @@ games you add yourself), with a desktop mode and a full-screen, controller-frien
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/athathin)
 
+![GameDeck](docs/screenshots/library.png)
+
+## Show, Don't Tell
+
+| Feature | Preview |
+| :-- | :-- |
+| **Library**<br>Every game from every launcher with its cover, playtime and the launcher it comes from; Continue playing, favorites, filters and "Pick a game for me". | <a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="460" alt="Library"></a> |
+| **Big Picture**<br>Full screen for a controller (F11), with the same pages as the library. | <a href="docs/screenshots/big-picture.png"><img src="docs/screenshots/big-picture.png" width="460" alt="Big Picture"></a> |
+| **Stats**<br>Total playtime, games played, streaks, this week and this year. | <a href="docs/screenshots/stats.png"><img src="docs/screenshots/stats.png" width="460" alt="Stats"></a> |
+| **Settings**<br>Starting, closing and playing, library, appearance, controller, sound, screenshots, quick launch and the phone remote. | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="460" alt="Settings"></a> |
+| **Updates**<br>Settings › System: install new versions by themselves, check now, and the release notes. | <a href="docs/screenshots/updates.png"><img src="docs/screenshots/updates.png" width="460" alt="Updates"></a> |
+
+GameDeck is one of the [Deck apps](https://github.com/athathin/AppDeck#the-deck-apps).
+
 ## What it does
 
 **One library**
