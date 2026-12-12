@@ -1,6 +1,5 @@
 ﻿using System.Runtime.InteropServices;
 using System.Windows.Input;
-using System.Windows.Interop;
 
 namespace GameDeck.Services;
 
@@ -20,7 +19,7 @@ public sealed class GlobalHotkey : IDisposable
     public const uint Win = 0x0008;
     private const uint NoRepeat = 0x4000;   // holding the keys down fires once
 
-    private HwndSource? _source;
+    private MessageWindow? _source;
     private bool _registered;
 
     public event Action? Pressed;
@@ -64,22 +63,13 @@ public sealed class GlobalHotkey : IDisposable
         return string.Join(" + ", parts);
     }
 
-    private HwndSource CreateWindow()
-    {
-        var source = new HwndSource(new HwndSourceParameters("GameDeckHotkey") { ParentWindow = MessageOnlyParent });
-        source.AddHook(WndProc);
-        return source;
-    }
+    // a plain Win32 message-only window: a WPF HwndSource here would start WPF's GPU renderer while GameDeck sits in the tray
+    private MessageWindow CreateWindow() => new("GameDeckHotkey", WndProc);
 
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private void WndProc(int msg, IntPtr wParam)
     {
         if (msg == WmHotkey && wParam.ToInt32() == HotkeyId)
-        {
-            handled = true;
             Pressed?.Invoke();
-        }
-
-        return IntPtr.Zero;
     }
 
     public void Dispose()
