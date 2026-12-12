@@ -33,16 +33,19 @@ public static class UpdateService
 
     public static string CurrentVersionText => VersionText(CurrentVersion);
 
-    /// <summary>True when a release tag such as "v1.0.6" names a newer version than <paramref name="current"/>.</summary>
+    /// <summary>
+    /// True when a release tag such as "v1.0.6" names another version than <paramref name="current"/>. The latest release
+    /// is installed whether its number is higher or lower (set by the user: the numbering restarted at 0.1.11 after 1.9.0).
+    /// </summary>
     internal static bool IsNewer(string? tag, Version current) => TryGetNewer(tag, current, out _);
 
-    /// <summary>Reads a release tag (such as "v1.0.6") once, and says whether it is newer than <paramref name="current"/>.</summary>
+    /// <summary>Reads a release tag (such as "v1.0.6") once, and says whether it differs from <paramref name="current"/>.</summary>
     private static bool TryGetNewer(string? tag, Version current, out Version latest)
     {
         if (Version.TryParse(tag?.TrimStart('v', 'V'), out var parsed))
         {
             latest = Normalize(parsed);
-            return latest > Normalize(current);
+            return latest != Normalize(current);
         }
 
         latest = new Version(0, 0, 0, 0);

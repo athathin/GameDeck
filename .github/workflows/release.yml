@@ -106,7 +106,7 @@ jobs:
           gh release create "v${{ steps.version.outputs.version }}" `
             "out/GameDeck-win-x64.exe#GameDeck for 64-bit Windows (most PCs)" `
             "out/GameDeck-win-x86.exe#GameDeck for 32-bit Windows" `
-            --title "GameDeck ${{ steps.version.outputs.version }}" --notes-file release-notes.md
+            --title "GameDeck ${{ steps.version.outputs.version }}" --notes-file release-notes.md --latest
           if ($LASTEXITCODE -ne 0) { throw 'The release could not be created.' }
 
       # only after the new release exists: the older ones' downloads go (their pages and release notes stay)

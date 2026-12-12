@@ -3,6 +3,17 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.11 (13 Dec 2026)
+
+Versions are numbered anew from here: 1.9.0 is followed by 0.1.11. GameDeck now installs the latest release whether its
+number is higher or lower than the one you have.
+
+Changed and fixed:
+- GameDeck uses about 45 MB less memory while it waits in the tray (the quick-launch hotkey no longer starts a hidden
+  drawing window).
+- Message boxes grow to fit all their buttons instead of cutting them off.
+- Closing GameDeck to the tray while the tray icon is turned off now minimizes it instead of crashing.
+
 ## 1.9.0 (9 Dec 2026)
 
 New, for the [GameDeck app for Android](https://github.com/athathin/GameDeck-Android) 0.5.0:
