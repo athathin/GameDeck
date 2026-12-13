@@ -3,6 +3,11 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.10.2 (13 Dec 2026)
+
+Bug fixes:
+- The release notes window shows its ✕ (close) button properly again: it was cut down to a "›".
+
 ## 1.10.1 (13 Dec 2026)
 
 New:

@@ -60,7 +60,7 @@ public sealed class ReleaseNotesWindow : Window
         var close = new Button
         {
             Content = new TextBlock { Text = "✕", FontSize = 18, Foreground = palette.TextMuted },
-            Width = 34, Height = 34, Cursor = Cursors.Hand, Focusable = false, ToolTip = "Close",
+            Width = 34, Height = 34, Padding = new Thickness(0), Cursor = Cursors.Hand, Focusable = false, ToolTip = "Close",
             Template = FlatButton(Brushes.Transparent, new CornerRadius(6))
         };
         close.Click += (_, _) => Close();
