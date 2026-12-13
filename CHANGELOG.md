@@ -3,6 +3,12 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 1.10.3 (13 Dec 2026)
+
+Bug fixes:
+- The window has Windows' shadow, thin border and rounded corners again: without them it blended into a light window
+  behind it.
+
 ## 1.10.2 (13 Dec 2026)
 
 Bug fixes:
