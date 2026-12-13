@@ -11,9 +11,11 @@
         StateChanged="Window_StateChanged">
 
     <!-- GameDeck draws its own title bar (TitleBar below), so a game's picture can show behind it like in GOG Galaxy. Windows
-         still does the rest: dragging the top strip, double-click to maximize, snapping, the resize borders (MainWindow.TitleBar.cs) -->
+         still does the rest: dragging the top strip, double-click to maximize, snapping, the resize borders (MainWindow.TitleBar.cs).
+         The 1-pixel glass edge keeps Windows' shadow, thin border and rounded corners: with none the window had no outline and
+         blended into a light window behind it -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="32" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0"
                       UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
