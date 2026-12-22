@@ -121,7 +121,8 @@ public static class LauncherStats
         {
             try
             {
-                using var key = RegistryKey.OpenBaseKey(hive, view).OpenSubKey(Root);
+                using var machine = RegistryKey.OpenBaseKey(hive, view);
+                using var key = machine.OpenSubKey(Root);
                 if (key is null) continue;
 
                 foreach (var sub in key.GetSubKeyNames())

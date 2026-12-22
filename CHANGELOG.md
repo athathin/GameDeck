@@ -3,6 +3,11 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.13 (22 Dec 2026)
+
+Changed:
+- Looking for GOG, Rockstar and Ubisoft games lets go of the Windows registry right away, and code that was no longer used is gone.
+
 ## 0.1.12 (22 Dec 2026)
 
 The version numbers continue from 0.1.11: this is newer than 1.10.3.

@@ -99,14 +99,13 @@ public static class PcGames
     private static Dictionary<string, PcList> Lists() =>
         _lists ??= AutoBackupService.LoadJson<Dictionary<string, PcList>>(FilePath) ?? [];
 
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
     private static void Save()
     {
-        try { AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(Lists(), new JsonSerializerOptions { WriteIndented = true })); }
+        try { AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(Lists(), Indented)); }
         catch { }
     }
-
-    /// <summary>The other PCs' lists, by install id. Call on the UI thread.</summary>
-    public static IReadOnlyDictionary<string, PcList> Others => Lists();
 
     /// <summary>This PC's games as they travel to the other PCs.</summary>
     /// <param name="parts">A game's playtime parts on this PC (UserDataService.PlaytimeParts).</param>

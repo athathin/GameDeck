@@ -18,7 +18,8 @@ public class RockstarScanner : IGameScanner
             .Where(g => HasGameExe(g.InstallDir)).ToList();
 
         // second source: Rockstar's own key (only for folders the first source didn't already find)
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\Rockstar Games");
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var root = machine.OpenSubKey(@"SOFTWARE\Rockstar Games");
         if (root is null) return games;
 
         foreach (var name in root.GetSubKeyNames())

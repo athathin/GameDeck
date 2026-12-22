@@ -11,7 +11,8 @@ public class GogScanner : IGameScanner
     {
         var games = new List<Game>();
 
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\GOG.com\Games");
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var root = machine.OpenSubKey(@"SOFTWARE\GOG.com\Games");
         if (root is null) return games;
 
         foreach (var id in root.GetSubKeyNames())

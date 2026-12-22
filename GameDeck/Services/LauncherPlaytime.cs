@@ -98,7 +98,8 @@ public static class LauncherPlaytime
     internal static Dictionary<string, string> GogProductIds()
     {
         var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\GOG.com\Games");
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var root = machine.OpenSubKey(@"SOFTWARE\GOG.com\Games");
         if (root is null) return ids;
 
         foreach (var id in root.GetSubKeyNames())

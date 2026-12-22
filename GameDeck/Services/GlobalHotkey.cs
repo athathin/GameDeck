@@ -11,7 +11,6 @@ public sealed class GlobalHotkey : IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const int HotkeyId = 0x6D44;
-    private static readonly IntPtr MessageOnlyParent = new(-3);   // HWND_MESSAGE
 
     public const uint Alt = 0x0001;
     public const uint Control = 0x0002;

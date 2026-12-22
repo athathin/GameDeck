@@ -11,7 +11,8 @@ public class UbisoftScanner : IGameScanner
     {
         var games = new List<Game>();
 
-        using var installs = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32).OpenSubKey(@"SOFTWARE\Ubisoft\Launcher\Installs");
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var installs = machine.OpenSubKey(@"SOFTWARE\Ubisoft\Launcher\Installs");
         if (installs is null) return games;
 
         foreach (var id in installs.GetSubKeyNames())
