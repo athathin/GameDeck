@@ -147,6 +147,8 @@ public static class UpdateService
         }
     }
 
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Downloads the new version and puts it where the running program is (the running file is renamed out of the way,
     /// which Windows allows). Returns false when anything went wrong; then nothing has been changed.
@@ -161,19 +163,23 @@ public static class UpdateService
 
         try
         {
-            using (var response = await Http.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead))
+            // a connection that goes quiet gives up: at start the app waits for this, and the client's own timeout ends with the headers
+            using var stall = new CancellationTokenSource(StallTimeout);
+
+            using (var response = await Http.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead, stall.Token))
             {
                 response.EnsureSuccessStatusCode();
 
-                await using var source = await response.Content.ReadAsStreamAsync();
+                await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
                 await using var target = File.Create(download);
 
                 var buffer = new byte[128 * 1024];
                 long done = 0;
                 int read;
 
-                while ((read = await source.ReadAsync(buffer)) > 0)
+                while ((read = await source.ReadAsync(buffer, stall.Token)) > 0)
                 {
+                    stall.CancelAfter(StallTimeout);
                     await target.WriteAsync(buffer.AsMemory(0, read));
                     done += read;
 

@@ -3,6 +3,14 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.12 (22 Dec 2026)
+
+The version numbers continue from 0.1.11: this is newer than 1.10.3.
+
+Bug fixes:
+- An update whose download stalls no longer keeps GameDeck from opening: after 30 seconds without any data it gives up, GameDeck
+  starts as it is, and the update is tried again later.
+
 ## 1.10.3 (13 Dec 2026)
 
 Bug fixes:
