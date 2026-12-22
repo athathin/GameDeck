@@ -1,11 +1,23 @@
-# GameDeck
-
-One library for the games from all your launchers (Steam, Epic, GOG, Ubisoft, Riot, Xbox, Rockstar, Battle.net, EA, itch.io, Amazon Games and
-games you add yourself), with a desktop mode and a full-screen, controller-friendly **Big Picture** mode.
-
-[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/athathin)
+<p align="center"><img src="GameDeck/Assets/icon.png" width="96" alt=""></p>
+<h1 align="center">GameDeck</h1>
+<p align="center"><b>All your games, one library.</b></p>
+<p align="center">
+  <a href="https://github.com/athathin/GameDeck/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/athathin/GameDeck?label=release&color=7C5CFF"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2B2F3A">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/athathin/GameDeck?color=2B2F3A"></a>
+  <a href="https://www.paypal.com/paypalme/athathin"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070BA?logo=paypal&logoColor=white"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/athathin/GameDeck/releases/latest/download/GameDeck-win-x64.exe"><b>Download GameDeck</b></a> ·
+  <a href="https://github.com/athathin/GameDeck/releases">All releases</a> ·
+  <a href="https://github.com/athathin/GameDeck-Android">GameDeck for Android</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="https://github.com/athathin/AppDeck#the-deck-apps">The Deck apps</a>
+</p>
 
 ![GameDeck](docs/screenshots/library.png)
+
+GameDeck puts the games from all your launchers (Steam, Epic, GOG, Ubisoft, Riot, Xbox, Rockstar, Battle.net, EA, itch.io, Amazon Games and games you add yourself) in one library, with a desktop mode and a full-screen, controller-friendly Big Picture mode.
 
 ## Show, Don't Tell
 
@@ -17,9 +29,21 @@ games you add yourself), with a desktop mode and a full-screen, controller-frien
 | **Settings**<br>Starting, closing and playing, library, appearance, controller, sound, screenshots, quick launch and the phone remote. | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="460" alt="Settings"></a> |
 | **Updates**<br>Settings › System: install new versions by themselves, check now, and the release notes. | <a href="docs/screenshots/updates.png"><img src="docs/screenshots/updates.png" width="460" alt="Updates"></a> |
 
-GameDeck is one of the [Deck apps](https://github.com/athathin/AppDeck#the-deck-apps).
+## Everything it does
 
-## What it does
+- **One library**: finds every launcher's games by itself, with their covers; add any other game by picking its program.
+- **Big Picture** (F11): the whole library full screen, for Xbox, PlayStation and Nintendo controllers.
+- **Game pages**: the game's art, playtime, achievements, size, where you left off, and details from the stores.
+- **Organize**: favorites, categories, a status, ratings and notes, with search and smart filters.
+- **Stats**: playtime, streaks, your most played games and the space they take, with a weekly recap.
+- **Media**: every game's screenshots in one place.
+- **Launch routines**: close or start apps, switch the power plan or resolution, and undo it all when the game ends.
+- **Quick launch** (Ctrl + Alt + G): start any game from anywhere.
+- **Phone remote**: browse the library and start games on the PC from [GameDeck for Android](https://github.com/athathin/GameDeck-Android), on your home network.
+- **Linked PCs**: the Stats on each of your PCs show the play on all of them.
+
+<details>
+<summary><b>All of it, in detail</b></summary>
 
 **One library**
 - Finds the games of every launcher above by itself, with their cover art, and notices games you install or uninstall. Add
@@ -76,30 +100,32 @@ GameDeck is one of the [Deck apps](https://github.com/athathin/AppDeck#the-deck-
 - Settings in a window of their own, laid out like Big Picture's.
 - It can start with Windows and wait in the system tray until you need it; the tray icon's menu has your last games and Settings.
 
-What changed in each version is in the [changelog](CHANGELOG.md).
+</details>
 
-## Download
+## Downloads
 
-Go to the [**latest release**](https://github.com/athathin/GameDeck/releases/latest) and download:
-
-| Your Windows | File |
-| --- | --- |
-| 64-bit (almost every PC) | `GameDeck-win-x64.exe` |
-| 32-bit | `GameDeck-win-x86.exe` |
-
-There is nothing to install: put the file wherever you like (a folder you can write to, such as `Documents\GameDeck`)
-and run it. Windows may show a SmartScreen warning the first time because the app isn't signed; choose
-**More info > Run anyway**.
-
-To remove GameDeck, use **Settings > System > Uninstall GameDeck** inside the app.
+- [**GameDeck-win-x64.exe**](https://github.com/athathin/GameDeck/releases/latest/download/GameDeck-win-x64.exe): the latest version for 64-bit Windows (almost every PC).
+- [**GameDeck-win-x86.exe**](https://github.com/athathin/GameDeck/releases/latest/download/GameDeck-win-x86.exe): the same for 32-bit Windows.
+- One file, nothing to install first (.NET is built in). Put it in a folder you can write to, such as `Documents\GameDeck`, and start it.
+- [All releases and their notes](https://github.com/athathin/GameDeck/releases). On the phone: [GameDeck for Android](https://github.com/athathin/GameDeck-Android).
+- Windows may say it "protected your PC" the first time, because the file isn't signed: choose **More info › Run anyway**.
+- To remove GameDeck, use **Settings › System › Uninstall GameDeck** in the app.
 
 ## Updates
 
-Each time GameDeck starts it checks this page for a newer release. If there is one it downloads it, installs it and
-starts again as the new version, the way Steam updates itself. You can turn this off in **Settings > System**.
+GameDeck keeps itself up to date from this page's releases (**Settings › System**, on by default): each time it starts, it installs the latest release and starts again as the new version. **Check for updates** there looks at once. A new version that fails to start is swapped back for the one before, and isn't offered again. What changed in each version is in the [changelog](CHANGELOG.md).
 
-That section also has a **Check for updates** button. An update is only made final once the new version has run for a short
-while: a version that doesn't start is replaced by the previous one, and isn't offered again.
+## Build from source
+
+With the [.NET 10 SDK](https://dotnet.microsoft.com/download):
+
+```powershell
+git clone https://github.com/athathin/GameDeck
+cd GameDeck
+dotnet publish GameDeck/GameDeck.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:GameDeckInnerPublish=true -o out
+```
+
+Every push to `main` that changes `<Version>` in `GameDeck/GameDeck.csproj` builds a release (`.github/workflows/release.yml`), with that version's section of [CHANGELOG.md](CHANGELOG.md) as its notes.
 
 ## Your data
 
@@ -136,7 +162,26 @@ Found a bug or have an idea? Please [open an issue](https://github.com/athathin/
 
 Please leave out personal information. You can only suggest changes: only the owner can change this repository.
 
+## The Deck apps
+
+GameDeck is one of the Deck apps: small Windows (and Android) apps that work offline, in the same look. [AppDeck](https://github.com/athathin/AppDeck) installs and updates all of them.
+
+| | App | What it's for |
+| :-: | :-- | :-- |
+| <img src="https://raw.githubusercontent.com/athathin/AppDeck/main/docs/icon.png" width="32" alt=""> | [AppDeck](https://github.com/athathin/AppDeck) | One place for all the Deck apps: open, install, update and remove them, PC and phone. |
+| <img src="https://raw.githubusercontent.com/athathin/ChatDeck/main/docs/icon.png" width="32" alt=""> | [ChatDeck](https://github.com/athathin/ChatDeck) | Offline AI chat on your own PC (Ollama), with a Code mode and a memory. |
+| <img src="https://raw.githubusercontent.com/athathin/CleanDeck/main/docs/icon.png" width="32" alt=""> | [CleanDeck](https://github.com/athathin/CleanDeck) | Uninstaller that also removes the leftovers, with a backup of everything it removes. |
+| <img src="https://raw.githubusercontent.com/athathin/DiskDeck/main/docs/icon.png" width="32" alt=""> | [DiskDeck](https://github.com/athathin/DiskDeck) | Shows what fills your drives as a map of blocks, with clean-up and duplicates. |
+| <img src="https://raw.githubusercontent.com/athathin/GameDeck/main/GameDeck/Assets/icon.png" width="32" alt=""> | **GameDeck** · [for Android](https://github.com/athathin/GameDeck-Android) | Every PC game launcher in one library, with a controller-driven Big Picture mode. |
+| <img src="https://raw.githubusercontent.com/athathin/MusicDeck/main/docs/icon.png" width="32" alt=""> | [MusicDeck](https://github.com/athathin/MusicDeck) · [for Android](https://github.com/athathin/MusicDeck-Android) | Music player for your own files, plus streaming from YouTube, SoundCloud and Bandcamp. |
+| <img src="https://raw.githubusercontent.com/athathin/NetDeck/main/docs/icon.png" width="32" alt=""> | [NetDeck](https://github.com/athathin/NetDeck) | The devices on your network, watched from the tray, with alerts, health and tools. |
+| <img src="https://raw.githubusercontent.com/athathin/PackDeck/main/docs/icon.png" width="32" alt=""> | [PackDeck](https://github.com/athathin/PackDeck) | Archive tool on 7-Zip: open, extract and create .zip, .7z, .rar and more from the right-click menu. |
+| <img src="https://raw.githubusercontent.com/athathin/PlanDeck/main/docs/icon.png" width="32" alt=""> | [PlanDeck](https://github.com/athathin/PlanDeck) · [for Android](https://github.com/athathin/PlanDeck-Android) | Notes, tasks, calendar and reminders, with desktop sticky notes and a phone app. |
+| <img src="https://raw.githubusercontent.com/athathin/SenseDeck/main/docs/icon.png" width="32" alt=""> | [SenseDeck](https://github.com/athathin/SenseDeck) | Hardware monitor: temperatures, loads, fans, battery and drive health, with history and alerts. |
+| <img src="https://raw.githubusercontent.com/athathin/SyncDeck/main/docs/icon.png" width="32" alt=""> | [SyncDeck](https://github.com/athathin/SyncDeck) · [for Android](https://github.com/athathin/SyncDeck-Android) | Keeps folders in step between your PC and phone over Wi-Fi, plus phone notifications and calls on the PC. |
+| <img src="https://raw.githubusercontent.com/athathin/TapDeck/main/docs/icon.png" width="32" alt=""> | [TapDeck](https://github.com/athathin/TapDeck) · [for Android](https://github.com/athathin/TapDeck-Android) | Turns your phone into a button panel for your PC: programs, games, keys and more, one tap each. |
+| <img src="https://raw.githubusercontent.com/athathin/TidyDeck/main/docs/icon.png" width="32" alt=""> | [TidyDeck](https://github.com/athathin/TidyDeck) | Boxes on your desktop that keep its files and shortcuts in order. |
+
 ## License
 
-GameDeck is released under the [MIT License](LICENSE). The software and artwork it includes are listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). Copyright (c) 2026 athathin. The software and artwork GameDeck includes are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
