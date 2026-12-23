@@ -120,6 +120,7 @@ public partial class SettingsView : UserControl
 
         AutoUpdateCheckBox.IsChecked = SettingsService.AutoUpdate;
         ShowReleaseNotesCheckBox.IsChecked = SettingsService.ShowReleaseNotes;
+        ShowShortcuts();
         VersionText.Text = $"You have GameDeck {UpdateService.CurrentVersionText}. New versions come from github.com/athathin/GameDeck.";
 
         MinimizeOnLaunchCheckBox.IsChecked = SettingsService.MinimizeOnLaunch;
@@ -767,6 +768,35 @@ public partial class SettingsView : UserControl
         if (_updating) return;
 
         SettingsService.AutoUpdate = AutoUpdateCheckBox.IsChecked == true;
+    }
+
+    private void ShowShortcuts()
+    {
+        var exe = Environment.ProcessPath!;
+        DesktopShortcutCheckBox.IsChecked = Shortcuts.Exists(Shortcuts.Desktop, AppInfo.DisplayName, exe);
+        StartMenuShortcutCheckBox.IsChecked = Shortcuts.Exists(Shortcuts.StartMenu, AppInfo.DisplayName, exe);
+    }
+
+    private void ShortcutCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updating) return;
+
+        var box = (CheckBox)sender;
+        var folder = box == DesktopShortcutCheckBox ? Shortcuts.Desktop : Shortcuts.StartMenu;
+        var exe = Environment.ProcessPath!;
+        try
+        {
+            if (box.IsChecked == true) Shortcuts.Create(folder, AppInfo.DisplayName, exe);
+            else Shortcuts.Remove(folder, AppInfo.DisplayName, exe);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, "GameDeck's shortcut");
+            MessageDialog.Show(Window.GetWindow(this), ex.Message, "Couldn't change the shortcut");
+            _updating = true;
+            ShowShortcuts();   // shows the truth if Windows refused
+            _updating = false;
+        }
     }
 
     private void UninstallButton_Click(object sender, RoutedEventArgs e) => UninstallRequested?.Invoke(this, EventArgs.Empty);

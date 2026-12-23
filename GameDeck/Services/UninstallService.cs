@@ -7,7 +7,7 @@ namespace GameDeck.Services;
 /// <summary>
 /// "Uninstall GameDeck": GameDeck has no installer, so this is how it removes itself completely.
 /// Always removed:
-///   - the "launch when Windows starts" entry in the registry
+///   - the "launch when Windows starts" entry in the registry, and GameDeck's desktop and Start menu shortcuts
 ///   - %TEMP%\.net\&lt;exe name&gt;    (where the single-file .exe unpacks its native libraries)
 ///   - the GameDeck .exe itself, the .old / .new / .bad copies updates leave, and its folder if nothing else is in it
 /// Removed unless the user chose to keep their data:
@@ -24,6 +24,15 @@ public static class UninstallService
 
         var exe = Environment.ProcessPath;
         var exeFolder = exe is null ? null : Path.GetDirectoryName(exe);
+
+        if (exe is not null)
+        {
+            foreach (var folder in new[] { Shortcuts.Desktop, Shortcuts.StartMenu })
+            {
+                try { Shortcuts.Remove(folder, AppInfo.DisplayName, exe); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // (a shortcut never stops the uninstall)
+            }
+        }
 
         var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.DataFolderName);
         var tempNet = Path.Combine(Path.GetTempPath(), ".net");

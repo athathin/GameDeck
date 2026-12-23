@@ -533,6 +533,22 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="Shortcuts" Style="{StaticResource SettingHeading}"/>
+                        <CheckBox x:Name="DesktopShortcutCheckBox" Style="{StaticResource SettingSwitch}"
+                                  Checked="ShortcutCheckBox_Changed" Unchecked="ShortcutCheckBox_Changed">
+                            <StackPanel>
+                                <TextBlock Text="Desktop shortcut" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Opens GameDeck from the desktop." Style="{StaticResource SettingNote}"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox x:Name="StartMenuShortcutCheckBox" Style="{StaticResource SettingSwitch}"
+                                  Checked="ShortcutCheckBox_Changed" Unchecked="ShortcutCheckBox_Changed">
+                            <StackPanel>
+                                <TextBlock Text="Start menu shortcut" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="Puts GameDeck in the Start menu's list of apps, where Windows' search finds it too." Style="{StaticResource SettingNote}"/>
+                            </StackPanel>
+                        </CheckBox>
+
                         <TextBlock Text="Uninstall" Style="{StaticResource SettingHeading}"/>
                         <Border Style="{StaticResource SettingCard}">
                             <DockPanel>

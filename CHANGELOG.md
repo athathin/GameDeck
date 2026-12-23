@@ -3,6 +3,11 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.14 (23 Dec 2026)
+
+New:
+- Settings › System › Shortcuts: switches that put GameDeck on the desktop and in the Start menu, or take it away again.
+
 ## 0.1.13 (22 Dec 2026)
 
 Changed:
