@@ -3,6 +3,12 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.15 (23 Dec 2026)
+
+Bug fixes:
+- Updates and release notes also work when GitHub's hourly limit for this internet connection is used up: GameDeck then asks GitHub's
+  normal pages. Before, it said it couldn't check and asked whether the PC was connected to the internet.
+
 ## 0.1.14 (23 Dec 2026)
 
 New:

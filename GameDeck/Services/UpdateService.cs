@@ -89,8 +89,11 @@ public static class UpdateService
         }
     }
 
-    /// <summary>The answer of a check: a newer version, or none (<see cref="Failed"/> says whether GitHub couldn't be reached).</summary>
-    public record CheckResult(UpdateInfo? Update, bool Failed);
+    /// <summary>
+    /// The answer of a check: a newer version, or none (<see cref="Failed"/>: GitHub couldn't be asked; <see cref="BusyUntil"/>: it
+    /// answered, but takes no more questions from this connection until then).
+    /// </summary>
+    public record CheckResult(UpdateInfo? Update, bool Failed, DateTimeOffset? BusyUntil = null);
 
     /// <summary>Asks GitHub for the latest release. Null when this version is the newest, or when it can't be checked (offline...).</summary>
     public static async Task<UpdateInfo?> CheckAsync(TimeSpan timeout) => (await CheckDetailedAsync(timeout)).Update;
@@ -104,7 +107,11 @@ public static class UpdateService
 
             using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", cancel.Token);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new CheckResult(null, false);   // no release yet
-            if (!response.IsSuccessStatusCode) return new CheckResult(null, true);
+            if (!response.IsSuccessStatusCode)
+            {
+                var result = await CheckWithoutApiAsync(cancel.Token);
+                return result.Failed ? result with { BusyUntil = BusyUntil(response) } : result;
+            }
 
             using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancel.Token), cancellationToken: cancel.Token);
             var root = json.RootElement;
@@ -147,6 +154,76 @@ public static class UpdateService
         }
     }
 
+    // ---------- without GitHub's API ----------
+    // The API answers 60 questions an hour per internet connection, for all the Deck apps together; after that it says 403 until the
+    // hour is over. The release pages, downloads and files of github.com have no such limit, so a check goes on there.
+
+    private static readonly HttpClient Pages = CreatePagesClient();
+
+    private static HttpClient CreatePagesClient()
+    {
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(1) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("GameDeck-Updater");
+        return client;
+    }
+
+    /// <summary>When GitHub's hourly limit is used up: the time it answers again. Null for any other refusal.</summary>
+    internal static DateTimeOffset? BusyUntil(HttpResponseMessage response) =>
+        response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests &&
+        response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0" &&
+        response.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
+
+    /// <summary>
+    /// The newest release from github.com/…/releases/latest (it redirects to the release's tag), with its notes from CHANGELOG.md.
+    /// No size or checksum here: the download is checked against the size it announces itself.
+    /// </summary>
+    internal static async Task<CheckResult> CheckWithoutApiAsync(CancellationToken cancel)
+    {
+        try
+        {
+            using var response = await Pages.GetAsync($"https://github.com/{Repo}/releases/latest", cancel);
+            if (TagFrom(response.Headers.Location?.ToString()) is not { } tag)
+                return new CheckResult(null, response.StatusCode != System.Net.HttpStatusCode.NotFound);
+
+            if (!TryGetNewer(tag, CurrentVersion, out var latest)) return new CheckResult(null, false);
+            if (LoadState().SkipVersion == VersionText(latest)) return new CheckResult(null, false);
+
+            var notes = await ChangelogNotesAsync(VersionText(latest), cancel);
+            if (notes is { Length: > 1500 }) notes = notes[..1500] + "…";
+
+            var url = $"https://github.com/{Repo}/releases/download/{Uri.EscapeDataString(tag)}/{AssetName}";
+            return new CheckResult(new UpdateInfo(latest, url, 0, null, notes), false);
+        }
+        catch
+        {
+            return new CheckResult(null, true);
+        }
+    }
+
+    /// <summary>"v0.1.14" from ".../releases/tag/v0.1.14"; null when the address isn't a release's.</summary>
+    internal static string? TagFrom(string? location)
+    {
+        const string part = "/releases/tag/";
+        var at = location?.LastIndexOf(part, StringComparison.OrdinalIgnoreCase) ?? -1;
+        return at < 0 ? null : Uri.UnescapeDataString(location![(at + part.Length)..]);
+    }
+
+    private static async Task<string?> ChangelogNotesAsync(string version, CancellationToken cancel)
+    {
+        try { return NotesFrom(await Pages.GetStringAsync($"https://raw.githubusercontent.com/{Repo}/HEAD/CHANGELOG.md", cancel), version); }
+        catch { return null; }
+    }
+
+    /// <summary>A version's section of the changelog (the release notes are made from it), or null.</summary>
+    internal static string? NotesFrom(string changelog, string version)
+    {
+        var section = System.Text.RegularExpressions.Regex.Match(changelog.Replace("\r\n", "\n"),
+            $@"(?ms)^## {System.Text.RegularExpressions.Regex.Escape(version)}\b[^\n]*\n(.*?)(?=^## |\z)");
+        return section.Success && section.Groups[1].Value.Trim() is { Length: > 0 } notes ? notes : null;
+    }
+
     private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -163,12 +240,15 @@ public static class UpdateService
 
         try
         {
+            var size = update.Size;
+
             // a connection that goes quiet gives up: at start the app waits for this, and the client's own timeout ends with the headers
             using var stall = new CancellationTokenSource(StallTimeout);
 
             using (var response = await Http.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead, stall.Token))
             {
                 response.EnsureSuccessStatusCode();
+                if (size <= 0) size = response.Content.Headers.ContentLength ?? 0;   // (a check without the API doesn't know it)
 
                 await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
                 await using var target = File.Create(download);
@@ -183,13 +263,13 @@ public static class UpdateService
                     await target.WriteAsync(buffer.AsMemory(0, read));
                     done += read;
 
-                    if (update.Size > 0)
-                        progress?.Report((double)done / update.Size);
+                    if (size > 0)
+                        progress?.Report((double)done / size);
                 }
             }
 
             // a damaged or cut-off download must never replace a working program
-            if (new FileInfo(download).Length != update.Size) throw new IOException("The download is incomplete.");
+            if (size <= 0 || new FileInfo(download).Length != size) throw new IOException("The download is incomplete.");
 
             if (update.Sha256 is not null)
             {
@@ -499,7 +579,8 @@ public static class UpdateService
         {
             using var cancel = new CancellationTokenSource(timeout);
             using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/tags/v{CurrentVersionText}", cancel.Token);
-            if (!response.IsSuccessStatusCode) return null;
+            if (!response.IsSuccessStatusCode)
+                return await ChangelogNotesAsync(CurrentVersionText, cancel.Token) is { } notes ? (notes, null) : null;
 
             using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancel.Token), cancellationToken: cancel.Token);
             var root = json.RootElement;
