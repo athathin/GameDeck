@@ -3,6 +3,12 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## 0.1.16 (24 Dec 2026)
+
+Security:
+- Updates are only installed when they carry the developer's signature. A file that somebody else puts on GameDeck's GitHub page is never
+  installed; looking for updates in Settings then says so.
+
 ## 0.1.15 (23 Dec 2026)
 
 Bug fixes:
