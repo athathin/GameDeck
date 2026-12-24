@@ -17,7 +17,7 @@ public static class UpdateService
     private const string Repo = "athathin/GameDeck";
 
     /// <summary>A newer version that can be installed.</summary>
-    public record UpdateInfo(Version Version, string Url, long Size, string? Sha256, string? Notes = null, DateTimeOffset? Date = null);
+    public record UpdateInfo(Version Version, string Url, long Size, string? Sha256, string? Notes = null, DateTimeOffset? Date = null, string? Signature = null);
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -93,7 +93,8 @@ public static class UpdateService
     /// The answer of a check: a newer version, or none (<see cref="Failed"/>: GitHub couldn't be asked; <see cref="BusyUntil"/>: it
     /// answered, but takes no more questions from this connection until then).
     /// </summary>
-    public record CheckResult(UpdateInfo? Update, bool Failed, DateTimeOffset? BusyUntil = null);
+    /// <param name="Unsigned">A version that is there without the developer's signature: it isn't installed.</param>
+    public record CheckResult(UpdateInfo? Update, bool Failed, DateTimeOffset? BusyUntil = null, Version? Unsigned = null);
 
     /// <summary>Asks GitHub for the latest release. Null when this version is the newest, or when it can't be checked (offline...).</summary>
     public static async Task<UpdateInfo?> CheckAsync(TimeSpan timeout) => (await CheckDetailedAsync(timeout)).Update;
@@ -142,7 +143,7 @@ public static class UpdateService
                     text.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
                     sha = text["sha256:".Length..];
 
-                return new CheckResult(new UpdateInfo(latest, url, asset.GetProperty("size").GetInt64(), sha, notes, date), false);
+                return await SignedAsync(new UpdateInfo(latest, url, asset.GetProperty("size").GetInt64(), sha, notes, date), cancel.Token);
             }
 
             return new CheckResult(null, true);   // a newer release without a file for this PC
@@ -153,6 +154,24 @@ public static class UpdateService
             return new CheckResult(null, true);
         }
     }
+
+    /// <summary>The update with its signature, when that is the developer's for this version and file (see Signing.cs).</summary>
+    private static async Task<CheckResult> SignedAsync(UpdateInfo update, CancellationToken cancel)
+    {
+        using var response = await Http.GetAsync(update.Url + DeckUpdates.Signing.Extension, HttpCompletionOption.ResponseHeadersRead, cancel);
+        string? signature = null;
+        if (response.StatusCode != System.Net.HttpStatusCode.NotFound)
+        {
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength is <= 1024) signature = await response.Content.ReadAsStringAsync(cancel);
+        }
+
+        update = update with { Signature = signature };
+        return IsSigned(update) ? new CheckResult(update, false) : new CheckResult(null, false, Unsigned: update.Version);
+    }
+
+    private static bool IsSigned(UpdateInfo update) =>
+        update.Sha256 is { } sha && DeckUpdates.Signing.IsValid("GameDeck", VersionText(update.Version), AssetName, sha, update.Signature);
 
     // ---------- without GitHub's API ----------
     // The API answers 60 questions an hour per internet connection, for all the Deck apps together; after that it says 403 until the
@@ -177,7 +196,7 @@ public static class UpdateService
 
     /// <summary>
     /// The newest release from github.com/…/releases/latest (it redirects to the release's tag), with its notes from CHANGELOG.md.
-    /// No size or checksum here: the download is checked against the size it announces itself.
+    /// The checksum comes from the release page's file list; the size isn't there, so the download is checked against the one it announces itself.
     /// </summary>
     internal static async Task<CheckResult> CheckWithoutApiAsync(CancellationToken cancel)
     {
@@ -190,11 +209,13 @@ public static class UpdateService
             if (!TryGetNewer(tag, CurrentVersion, out var latest)) return new CheckResult(null, false);
             if (LoadState().SkipVersion == VersionText(latest)) return new CheckResult(null, false);
 
+            var digest = PageDigestAsync(Repo, tag, AssetName, cancel);
             var notes = await ChangelogNotesAsync(VersionText(latest), cancel);
+            if (await digest is not { } sha) return new CheckResult(null, true);   // never installed unchecked
             if (notes is { Length: > 1500 }) notes = notes[..1500] + "…";
 
             var url = $"https://github.com/{Repo}/releases/download/{Uri.EscapeDataString(tag)}/{AssetName}";
-            return new CheckResult(new UpdateInfo(latest, url, 0, null, notes), false);
+            return await SignedAsync(new UpdateInfo(latest, url, 0, sha, notes), cancel);
         }
         catch
         {
@@ -208,6 +229,22 @@ public static class UpdateService
         const string part = "/releases/tag/";
         var at = location?.LastIndexOf(part, StringComparison.OrdinalIgnoreCase) ?? -1;
         return at < 0 ? null : Uri.UnescapeDataString(location![(at + part.Length)..]);
+    }
+
+    /// <summary>The SHA-256 GitHub lists for a release's file, from the release page's own file list (no API limit); null when it can't be read.</summary>
+    internal static async Task<string?> PageDigestAsync(string repo, string tag, string asset, CancellationToken cancel)
+    {
+        try { return DigestFrom(await Pages.GetStringAsync($"https://github.com/{repo}/releases/expanded_assets/{Uri.EscapeDataString(tag)}", cancel), asset); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return null; }
+    }
+
+    /// <summary>The checksum on the file's own row of that list: the first one after its download link and before the next file's.</summary>
+    internal static string? DigestFrom(string page, string asset)
+    {
+        var row = System.Text.RegularExpressions.Regex.Match(page,
+            $@"href=""[^""]*/releases/download/[^""/]+/{System.Text.RegularExpressions.Regex.Escape(asset)}""(?:(?!href="").)*?sha256:([0-9a-fA-F]{{64}})",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        return row.Success ? row.Groups[1].Value : null;
     }
 
     private static async Task<string?> ChangelogNotesAsync(string version, CancellationToken cancel)
@@ -233,7 +270,7 @@ public static class UpdateService
     public static async Task<bool> InstallAsync(UpdateInfo update, IProgress<double>? progress)
     {
         var exe = Environment.ProcessPath;
-        if (exe is null) return false;
+        if (exe is null || !IsSigned(update)) return false;   // only what the developer signed is installed
 
         var download = exe + ".new";
         var backup = exe + ".old";
@@ -271,7 +308,6 @@ public static class UpdateService
             // a damaged or cut-off download must never replace a working program
             if (size <= 0 || new FileInfo(download).Length != size) throw new IOException("The download is incomplete.");
 
-            if (update.Sha256 is not null)
             {
                 await using var file = File.OpenRead(download);
                 var hash = Convert.ToHexString(await SHA256.HashDataAsync(file));

@@ -386,6 +386,7 @@ public partial class MainWindow
         var check = await UpdateService.CheckDetailedAsync(TimeSpan.FromSeconds(10));
         if (check.BusyUntil is { } until) return $"GitHub takes no more questions from this connection for now. Try again after {until.LocalDateTime:t}.";
         if (check.Failed) return "GitHub couldn't be reached. Try again later, or check the internet connection.";
+        if (check.Unsigned is { } unsigned) return $"Version {UpdateService.VersionText(unsigned)} is on GitHub without the developer's signature, so it isn't installed. Try again later.";
         if (check.Update is not { } update) return $"GameDeck {UpdateService.CurrentVersionText} is the latest version.";
 
         var version = $"{update.Version.Major}.{update.Version.Minor}.{update.Version.Build}";
