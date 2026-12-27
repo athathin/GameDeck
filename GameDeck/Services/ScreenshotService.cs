@@ -118,7 +118,10 @@ public static class ScreenshotService
         {
             if (!File.Exists(file)) return false;
 
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+            // (on a thread of its own: the program that shows it may take its time to answer)
+            var thread = new Thread(() => Select(file)) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
             return true;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -428,4 +431,25 @@ public static class ScreenshotService
         var safe = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
         return safe.Length == 0 ? "game" : safe;
     }
+
+    /// <summary>In the program the user opens folders with: File Explorer, or what they put in its place.</summary>
+    private static void Select(string file)
+    {
+        var item = IntPtr.Zero;
+        try
+        {
+            AllowSetForegroundWindow(-1);   // it may come to the front
+            if (SHParseDisplayName(file, IntPtr.Zero, out item, 0, out _) == 0 && SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0) == 0) return;
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{file}\"").Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception) { /* nothing to show it with */ }
+        finally { System.Runtime.InteropServices.Marshal.FreeCoTaskMem(item); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SHParseDisplayName(string name, IntPtr context, out IntPtr item, uint ask, out uint got);
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern int SHOpenFolderAndSelectItems(IntPtr folder, uint count, IntPtr items, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int process);
 }

@@ -3,6 +3,11 @@
 What changed in each version of GameDeck. GameDeck installs new versions by itself when it starts (see the
 [README](README.md#updates)); the newest version is always on the [releases page](https://github.com/athathin/GameDeck/releases/latest).
 
+## Next
+
+New:
+- Folders and "Show in folder" open in the program you use for folders, if that isn't File Explorer.
+
 ## 0.1.16 (24 Dec 2026)
 
 Security:
